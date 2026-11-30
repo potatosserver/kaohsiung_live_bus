@@ -1,8 +1,8 @@
-// service-worker.js (v15：改用 route.html Pretty URL /route?id=...)
+// service-worker.js (v16：修正預設起始頁每次進入皆生效)
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v15';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v15';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v15';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v16';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v16';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v16';
 
 // 核心 App 外殼與分頁資源
 const CORE_ASSETS = [

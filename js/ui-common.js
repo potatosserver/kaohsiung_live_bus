@@ -67,9 +67,9 @@ export function renderMainNav(activeKey) {
         const target = navItems.find(n => n.page === page);
         if (!target) return;
 
-        // 點擊首頁時標記已進入工作階段，避免被 defaultStartPage 重導且網址維持乾淨的 '/'
+        // 點擊首頁時設定一次性旗標，避免被 defaultStartPage 重導且網址維持乾淨的 '/'
         if (page === 'home') {
-            sessionStorage.setItem('startPageRouted', 'true');
+            sessionStorage.setItem('manualHomeNav', 'true');
         }
 
         // 如果已在當前頁面且是搜尋頁，不重整而是派發重置事件

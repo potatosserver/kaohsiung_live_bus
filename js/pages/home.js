@@ -263,16 +263,17 @@ function handleEntryRedirects() {
         return true;
     }
 
-    // 若使用者非點擊底部導覽列「首頁」且為本工作階段初次進入，依 defaultStartPage 導向
-    const isManualStay = urlParams.get('stay') === '1';
-    const hasRoutedSession = sessionStorage.getItem('startPageRouted') === 'true';
-    if (!isManualStay && !hasRoutedSession) {
-        sessionStorage.setItem('startPageRouted', 'true');
-        const defaultStartPage = localStorage.getItem('defaultStartPage') || 'home';
-        if (defaultStartPage !== 'home' && PAGE_URLS[defaultStartPage]) {
-            window.location.replace(PAGE_URLS[defaultStartPage]);
-            return true;
-        }
+    // 只有點擊底部導覽列「首頁」時才一次性停留在首頁；其餘直接進入 '/' 一律依 defaultStartPage 跳轉
+    const isManualNav = sessionStorage.getItem('manualHomeNav') === 'true' || urlParams.get('stay') === '1';
+    if (isManualNav) {
+        sessionStorage.removeItem('manualHomeNav');
+        return false;
+    }
+
+    const defaultStartPage = localStorage.getItem('defaultStartPage') || 'home';
+    if (defaultStartPage !== 'home' && PAGE_URLS[defaultStartPage]) {
+        window.location.replace(PAGE_URLS[defaultStartPage]);
+        return true;
     }
     return false;
 }
