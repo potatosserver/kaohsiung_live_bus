@@ -93,12 +93,9 @@ def proxy_api(endpoint: str):
     logger.info(f"Proxying {request.method} {upstream_url}")
 
     try:
-        # Prepare headers
+        # Use clean upstream headers only — forwarding browser Origin/Referer/CF headers
+        # causes citygpt.foxconn.com to return HTTP 200 with an empty body (content-length: 0).
         headers = dict(UPSTREAM_HEADERS)
-        # Forward any additional headers from client (excluding host)
-        for key, value in request.headers:
-            if key.lower() not in ("host", "content-length", "content-type"):
-                headers[key] = value
 
         # Make request to upstream
         if request.method == "GET":
