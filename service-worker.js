@@ -1,9 +1,9 @@
 // service-worker.js (修復版：移除 POST 快取邏輯)
 
 // 提升版本號以觸發更新
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v9'; // 版本號 +1
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v9';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v9';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v10'; // 版本號 +1
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v10';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v10';
 
 // 核心 App 外殼資源
 const CORE_ASSETS = [
@@ -67,9 +67,14 @@ self.addEventListener('fetch', (event) => {
     const { request } = event;
     const url = new URL(request.url);
 
-    // 【新增】重要修復：如果請求方法不是 GET (例如 GraphQL 的 POST)，直接忽略
+    // 【新增】重要修復：如果請求方法不是 GET (例如 POST)，直接忽略
     // 這解決了 "Request method 'POST' is unsupported" 的錯誤
     if (request.method !== 'GET') {
+        return;
+    }
+
+    // 即時公車動態 API 永遠直連網路，絕不經由 Service Worker 快取
+    if (url.hostname.includes('api.potatosserver.dpdns.org') || url.pathname.startsWith('/api/')) {
         return;
     }
 

@@ -2282,6 +2282,7 @@
                     const API_ENDPOINTS = {
                         routes: '/routes',
                         routeDetails: '/estimated_arrivals',
+                        customEstimateTime: '/custom_estimate_time',
                         stops: '/stops',
                         shapes: '/shapes',
                         realtime: '/realtime',
@@ -2330,40 +2331,89 @@
                                 .sort((a, b) => a.seq - b.seq);
                         },
 
-                        // Parse estimates - handle JSON string, null strings, direction mapping
+                        // Parse estimates - supports both official CustomEstimateTime (2D/1D array) and legacy TDX pt1m format
                         parseEstimates(rawData) {
                             if (!Array.isArray(rawData)) return [];
                             
-                            return rawData.map(e => {
-                                let parsedEstimates = [];
-                                if (e.estimates && typeof e.estimates === 'string') {
-                                    try { parsedEstimates = JSON.parse(e.estimates); } catch { parsedEstimates = []; }
+                            // CustomEstimateTime returns a 2D array grouped by query item: [[dir0Stops...], [dir1Stops...]]
+                            const flatItems = rawData.flatMap(item => Array.isArray(item) ? item : [item]);
+                            
+                            return flatItems.map(e => {
+                                if (!e || typeof e !== 'object') return null;
+                                
+                                let rawEtas = [];
+                                if (Array.isArray(e.etas)) {
+                                    rawEtas = e.etas;
                                 } else if (Array.isArray(e.estimates)) {
-                                    parsedEstimates = e.estimates;
+                                    rawEtas = e.estimates;
+                                } else if (e.estimates && typeof e.estimates === 'string') {
+                                    try {
+                                        rawEtas = JSON.parse(e.estimates);
+                                    } catch {
+                                        // Legacy TDX endpoint returns Python-style single-quoted strings
+                                        try {
+                                            rawEtas = JSON.parse(e.estimates.replace(/'/g, '"'));
+                                        } catch {
+                                            rawEtas = [];
+                                        }
+                                    }
                                 }
-                                // Filter out invalid estimates but keep all fields from official API
-                                parsedEstimates = parsedEstimates.filter(eta => eta && eta.etaTime !== null && eta.etaTime !== undefined);
+                                
+                                // Normalize eta entries across CustomEstimateTime and legacy TDX formats
+                                const parsedEstimates = (Array.isArray(rawEtas) ? rawEtas : [])
+                                    .map(eta => {
+                                        if (!eta || typeof eta !== 'object') return null;
+                                        const rawTime = eta.etaTime !== undefined ? eta.etaTime : eta.estimatetime;
+                                        const parsedTime = (rawTime !== null && rawTime !== undefined && rawTime !== 'null' && rawTime !== '')
+                                            ? parseInt(rawTime, 10)
+                                            : null;
+                                        if (parsedTime === null || Number.isNaN(parsedTime) || parsedTime < 0) return null;
+                                        return {
+                                            ...eta,
+                                            etaTime: parsedTime,
+                                            busId: eta.busId || eta.platenumb || null
+                                        };
+                                    })
+                                    .filter(Boolean);
                                 
                                 const estimatetime = e.estimatetime;
+                                let parsedEstimateTime = null;
+                                if (estimatetime !== null && estimatetime !== undefined && estimatetime !== 'null' && estimatetime !== '') {
+                                    const n = parseInt(estimatetime, 10);
+                                    if (!Number.isNaN(n)) parsedEstimateTime = n;
+                                }
+                                
+                                const rawDirection = e.direction;
+                                const direction = (rawDirection !== null && rawDirection !== undefined && rawDirection !== '')
+                                    ? Number(rawDirection)
+                                    : 0;
+                                
+                                const isSuspendedVal = e.issusPended !== undefined ? e.issusPended : e.issuspended;
+                                const isOperationDayVal = e.isOperationDay !== undefined ? e.isOperationDay : e.isoperationday;
+                                const isConstructionVal = e.isConstruction !== undefined ? e.isConstruction : e.isconstruction;
+                                const isEventVal = e.isEvent !== undefined ? e.isEvent : e.isevent;
+                                
                                 return {
-                                    stopId: e.stopid,
-                                    stopName: e.stopname_zh_tw,
+                                    routeId: e.routeid || e.routeId || null,
+                                    stopId: e.stopID || e.stopid,
+                                    stopName: e.stopname_Zh_Tw || e.stopname_zh_tw,
                                     stopSequence: e.stopsequence,
-                                    etas: parsedEstimates,  // Contains: etaTime, busId, crowding, carType
-                                    comeTime: e.cometime,
-                                    nextBusTime: e.nextbustime,
-                                    direction: e.direction,  // 0=go, 1=back
-                                    estimateTime: (estimatetime && estimatetime !== 'null' && estimatetime !== '') ? parseInt(estimatetime) : null,
+                                    platenumb: e.platenumb || e.carId || null,
+                                    etas: parsedEstimates,  // Contains: etaTime, busId, crowding, carType, countdownTime
+                                    comeTime: e.cometime || null,
+                                    nextBusTime: e.nextbustime || null,
+                                    direction: direction,  // Normalized to number: 0=go, 1=back
+                                    estimateTime: parsedEstimateTime,
                                     // Official status fields
-                                    isSuspended: e.issuspended === 1,
-                                    isOperationDay: e.isoperationday === 1,
-                                    isConstruction: e.isconstruction === 1,
-                                    isEvent: e.isevent === 1,
-                                    clogtype: e.clogtype,
-                                    srcUpdateTime: e.srcupdatetime,
-                                    updateTime: e.updatetime
+                                    isSuspended: Number(isSuspendedVal) === 1,
+                                    isOperationDay: isOperationDayVal === undefined ? true : Number(isOperationDayVal) === 1,
+                                    isConstruction: Number(isConstructionVal) === 1,
+                                    isEvent: Number(isEventVal) === 1,
+                                    clogtype: e.clogType !== undefined ? e.clogType : e.clogtype,
+                                    srcUpdateTime: e.srcupdatetime || null,
+                                    updateTime: e.updatetime || null
                                 };
-                            }).filter(e => e.stopId);
+                            }).filter(e => e && e.stopId);
                         },
 
                         // Parse stops - filter invalid, map direction
@@ -2491,15 +2541,45 @@
                             // Always request max results to avoid OData default pagination (20)
                             params.$top = 1000;
                             const url = buildApiUrl(endpoint, params);
+                            const isRealtimeEndpoint = endpoint === 'realtime' || endpoint === 'routeDetails';
                             const response = await fetch(url, {
                                 method: 'GET',
                                 headers: HEADERS,
+                                ...(isRealtimeEndpoint ? { cache: 'no-store' } : {}),
                                 ...customOptions
                             });
                             if (!response.ok) throw new Error(`${translations[currentLang].errorTitle} HTTP error! status: ${response.status}`);
                             return await response.json();
                         } catch (error) {
                             console.error("API Fetch Error:", error);
+                            throw error;
+                        }
+                    }
+
+                    // Official iBus+ real-time CustomEstimateTime fetch with automatic fallback to legacy /estimated_arrivals
+                    async function fetchCustomEstimates(queries, fallbackRouteId = null) {
+                        const url = `${API_BASE}${API_ENDPOINTS.customEstimateTime}?extraType=All&slim=1`;
+                        try {
+                            const response = await fetch(url, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json'
+                                },
+                                cache: 'no-store',
+                                body: JSON.stringify(queries)
+                            });
+                            if (!response.ok) {
+                                throw new Error(`CustomEstimateTime HTTP ${response.status}`);
+                            }
+                            return await response.json();
+                        } catch (error) {
+                            console.warn('[fetchCustomEstimates] Falling back to legacy /estimated_arrivals:', error.message);
+                            if (fallbackRouteId !== null && fallbackRouteId !== undefined) {
+                                return await fetchAPI('routeDetails', {
+                                    '$filter': `routeid eq '${fallbackRouteId}'`
+                                });
+                            }
                             throw error;
                         }
                     }
@@ -3566,25 +3646,24 @@
                             } else if (estimate && estimate.isConstruction) {
                                 timeDisplay = translations[currentLang].construction || '施工中';
                                 pillBgColorClass = 'bg-orange-200 text-orange-800';
-                            } else if (estimate && estimate.etas && estimate.etas.length > 0) {
+                            } else if (estimate && estimate.etas && estimate.etas.length > 0 && estimate.etas[0].etaTime !== null && estimate.etas[0].etaTime !== undefined && estimate.etas[0].etaTime >= 0) {
                                 // Has real-time estimates (sub-buses)
                                 const closestEta = estimate.etas[0];
                                 busId = closestEta.busId;
-                                if (closestEta.etaTime !== null && closestEta.etaTime !== undefined) {
-                                    if (closestEta.etaTime <= 1) {
-                                        timeDisplay = translations[currentLang].approaching;
-                                        pillBgColorClass = 'bg-red-200 text-red-800';
-                                    } else if (closestEta.etaTime <= 3) {
-                                        timeDisplay = translations[currentLang].arrivingSoon;
-                                        pillBgColorClass = 'bg-green-200 text-green-800';
-                                    } else {
-                                        timeDisplay = `${closestEta.etaTime} ${translations[currentLang].minutes}`;
-                                        pillBgColorClass = 'bg-blue-200 text-blue-800';
-                                    }
+                                if (closestEta.etaTime <= 1) {
+                                    timeDisplay = translations[currentLang].approaching;
+                                    pillBgColorClass = 'bg-red-200 text-red-800';
+                                } else if (closestEta.etaTime <= 3) {
+                                    timeDisplay = translations[currentLang].arrivingSoon;
+                                    pillBgColorClass = 'bg-green-200 text-green-800';
+                                } else {
+                                    timeDisplay = `${closestEta.etaTime} ${translations[currentLang].minutes}`;
+                                    pillBgColorClass = 'bg-blue-200 text-blue-800';
                                 }
-                            } else if (estimate && estimate.estimateTime !== undefined && estimate.estimateTime !== null) {
+                            } else if (estimate && estimate.estimateTime !== undefined && estimate.estimateTime !== null && estimate.estimateTime >= 0) {
                                 // Fallback to estimateTime field (from estimatetime)
                                 const etaTime = estimate.estimateTime;
+                                busId = estimate.platenumb || null;
                                 if (etaTime <= 1) {
                                     timeDisplay = translations[currentLang].approaching;
                                     pillBgColorClass = 'bg-red-200 text-red-800';
@@ -3675,10 +3754,19 @@
                                 // Map API direction (0=go, 1=back) to frontend direction (1=go, 2=back)
                                 const eDirection = e.direction === 0 ? 1 : 2;
                                 if (eDirection !== direction) return;
-                                if (e.etas && e.etas.length > 0) {
-                                    const eta = e.etas[0];
-                                    if (!nearestStopForBus.has(eta.busId) || eta.etaTime < nearestStopForBus.get(eta.busId).etaTime) {
-                                        nearestStopForBus.set(eta.busId, { stationId: e.stopId, etaTime: eta.etaTime, busId: eta.busId });
+                                let busId = null;
+                                let etaTime = null;
+                                if (e.etas && e.etas.length > 0 && e.etas[0].busId) {
+                                    busId = e.etas[0].busId;
+                                    etaTime = e.etas[0].etaTime;
+                                } else if (e.platenumb && e.estimateTime !== null && e.estimateTime !== undefined && e.estimateTime >= 0) {
+                                    busId = e.platenumb;
+                                    etaTime = e.estimateTime;
+                                }
+                                if (busId && etaTime !== null && etaTime !== undefined && etaTime >= 0) {
+                                    const existing = nearestStopForBus.get(busId);
+                                    if (!existing || etaTime < existing.etaTime || (etaTime === existing.etaTime && e.stopSequence < existing.stopSequence)) {
+                                        nearestStopForBus.set(busId, { stationId: e.stopId, etaTime: etaTime, stopSequence: e.stopSequence, busId: busId });
                                     }
                                 }
                             });
@@ -3825,12 +3913,12 @@
 
                         try {
                             // Fetch all required data in parallel
-                            // Note: API returns estimates and stops split by direction inconsistently
-                            // Fetch ALL directions for estimates and stops, let parser filter
+                            // Use official iBus+ CustomEstimateTime for real-time ETA (with automatic fallback to legacy /estimated_arrivals)
                             const [estimatesRes, stopsRes, shapesRes, realtimeRes] = await Promise.all([
-                                fetchAPI('routeDetails', { 
-                                    '$filter': `routeid eq '${routeId}'`
-                                }),
+                                fetchCustomEstimates([
+                                    { id: String(routeId), direction: 0 },
+                                    { id: String(routeId), direction: 1 }
+                                ], routeId),
                                 fetchAPI('stops', { 
                                     '$filter': `routeid eq '${routeId}'`
                                 }),
@@ -4139,29 +4227,47 @@
                         const timeDisplayDivs = document.querySelectorAll('.favorite-time-display');
                         if (timeDisplayDivs.length === 0) return;
                         const routeIdsToFetch = new Set();
+                        const uniqueQueries = new Map();
                         timeDisplayDivs.forEach(div => {
-                            routeIdsToFetch.add(div.dataset.routeId);
-                        });
-                        if (routeIdsToFetch.size === 0) return;
-                        
-                        // Fetch estimates for all favorite routes in parallel
-                        const promises = Array.from(routeIdsToFetch).map(routeId =>
-                            fetchAPI('routeDetails', { 
-                                '$filter': `routeid eq '${routeId}'`
-                            })
-                        );
-                        const results = await Promise.allSettled(promises);
-                        const routeDataMap = new Map();
-                        results.forEach((result, index) => {
-                            if (result.status === 'fulfilled' && result.value.data) {
-                                const routeId = Array.from(routeIdsToFetch)[index];
-                                // Use centralized parser
-                                routeDataMap.set(Number(routeId), ApiParser.parseEstimates(result.value.data));
+                            const { routeId, direction } = div.dataset;
+                            routeIdsToFetch.add(routeId);
+                            const apiDirection = direction == '1' ? 0 : 1;
+                            const queryKey = `${routeId}-${apiDirection}`;
+                            if (!uniqueQueries.has(queryKey)) {
+                                uniqueQueries.set(queryKey, { id: String(routeId), direction: apiDirection });
                             }
                         });
+                        if (routeIdsToFetch.size === 0) return;
+
+                        const routeDataMap = new Map();
+                        try {
+                            // Batch all favorite route-directions into a single real-time CustomEstimateTime POST request
+                            const batchRes = await fetchCustomEstimates(Array.from(uniqueQueries.values()));
+                            const allParsed = ApiParser.parseEstimates(batchRes.data || []);
+                            allParsed.forEach(est => {
+                                const key = String(est.routeId);
+                                if (!routeDataMap.has(key)) routeDataMap.set(key, []);
+                                routeDataMap.get(key).push(est);
+                            });
+                        } catch (batchErr) {
+                            console.warn('[refreshFavoriteTimes] Batch CustomEstimateTime failed, falling back to legacy /estimated_arrivals:', batchErr.message);
+                            const routeList = Array.from(routeIdsToFetch);
+                            const promises = routeList.map(routeId =>
+                                fetchAPI('routeDetails', { 
+                                    '$filter': `routeid eq '${routeId}'`
+                                })
+                            );
+                            const results = await Promise.allSettled(promises);
+                            results.forEach((result, index) => {
+                                if (result.status === 'fulfilled' && result.value.data) {
+                                    const routeId = String(routeList[index]);
+                                    routeDataMap.set(routeId, ApiParser.parseEstimates(result.value.data));
+                                }
+                            });
+                        }
                         timeDisplayDivs.forEach(div => {
                             const { routeId, stationId, direction } = div.dataset;
-                            const estimates = routeDataMap.get(Number(routeId));
+                            const estimates = routeDataMap.get(String(routeId));
                             let timeHtml = createTimePillHtml(null);
                             if (estimates) {
                                 // Map frontend direction (1=go, 2=back) to API direction (0=go, 1=back)
