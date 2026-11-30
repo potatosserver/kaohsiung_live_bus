@@ -47,7 +47,7 @@ export function getRouteUrl(routeId, options = {}) {
 
     if (isLocalhost) {
         params.set('route', String(routeId));
-        return `/route/?${params.toString()}`;
+        return `/tracker.html?${params.toString()}`;
     }
 
     const qs = params.toString();

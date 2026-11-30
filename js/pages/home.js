@@ -238,7 +238,7 @@ function handleEntryRedirects() {
     if (pathParts[0] === 'route' && pathParts[1]) {
         const params = new URLSearchParams(window.location.search);
         params.set('route', decodeURIComponent(pathParts[1]));
-        window.location.replace(`/route/?${params.toString()}`);
+        window.location.replace(`/tracker.html?${params.toString()}`);
         return true;
     }
 

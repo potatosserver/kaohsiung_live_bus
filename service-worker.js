@@ -1,15 +1,15 @@
-// service-worker.js (v13：修復 /route/* 重寫與快取更新)
+// service-worker.js (v14：使用 tracker.html 承接 /route/* 避免 308 截斷)
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v13';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v13';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v13';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v14';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v14';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v14';
 
 // 核心 App 外殼與分頁資源
 const CORE_ASSETS = [
     '/',
     '/index.html',
     '/search/',
-    '/route/',
+    '/tracker.html',
     '/favorites/',
     '/settings/',
     '/css/common.css',
