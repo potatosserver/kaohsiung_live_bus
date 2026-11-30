@@ -1,0 +1,201 @@
+#homePage {
+    overflow-y: auto;
+}
+
+#homePage .weather-card {
+    background-color: #ffffff;
+    border-radius: 1.5rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    padding: 2.5rem;
+    max-width: 500px;
+    width: 100%;
+    text-align: center;
+    border: 1px solid #bfdbfe;
+}
+body.dark-mode #homePage .weather-card {
+    background-color: #1e293b;
+    border-color: #334155;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+}
+#homePage .weather-card h2 {
+    color: #334155;
+}
+body.dark-mode #homePage .weather-card h2,
+body.dark-mode #homePage .weather-card-inner h2 {
+    color: #e2e8f0;
+}
+#homePage .weather-card p {
+    color: #64748b;
+}
+body.dark-mode #homePage .weather-card p,
+body.dark-mode #homePage .weather-card-inner p {
+    color: #cbd5e1;
+}
+#homePage .loading-spinner {
+    border: 4px solid rgba(0, 0, 0, 0.1);
+    border-left-color: #3b82f6;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 20px auto;
+}
+#homePage .weather-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+}
+#homePage .detail-item {
+    background-color: #f8fafc;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    border: 1px solid #e2e8f0;
+    font-size: 0.875rem;
+}
+body.dark-mode #homePage .weather-detail-grid .detail-item {
+    background-color: #0f172a;
+    border-color: #334155;
+}
+#homePage .detail-label {
+    font-weight: 600;
+    color: #4a5568;
+}
+body.dark-mode #homePage .detail-label,
+body.dark-mode #homePage .weather-detail-grid .detail-label {
+    color: #94a3b8;
+}
+#homePage .detail-value {
+    color: #2d3748;
+    margin-top: 0.25rem;
+}
+body.dark-mode #homePage .detail-value,
+body.dark-mode #homePage .weather-detail-grid .detail-value {
+    color: #e2e8f0;
+}
+#homePage #temperature {
+    color: #1e3a8a;
+}
+body.dark-mode #homePage #temperature {
+    color: #93c5fd;
+}
+#homePage #weather-description {
+    color: #4b5563;
+}
+body.dark-mode #homePage #weather-description {
+    color: #cbd5e1;
+}
+body.dark-mode #homePage #error-message {
+    color: #f87171;
+}
+
+.weather-announcement-frame {
+    background-color: #ffffff;
+    border-radius: 1.5rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    padding: 1.5rem;
+    max-width: 500px;
+    width: 100%;
+    margin: 20px auto;
+    border: 1px solid #bfdbfe;
+}
+body.dark-mode .weather-announcement-frame {
+    background-color: #1e293b;
+    border-color: #334155;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+}
+.weather-announcement-frame .weather-card-inner,
+.weather-announcement-frame .message-announcement-card-inner {
+    padding: 0;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 0;
+}
+.weather-announcement-frame .message-announcement-card {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e2e8f0;
+}
+body.dark-mode .weather-announcement-frame .message-announcement-card {
+    border-top-color: #334155;
+}
+body.dark-mode .message-announcement-card {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+body.dark-mode .message-announcement-card h2 {
+    color: #e2e8f0;
+}
+body.dark-mode .message-announcement-card .text-slate-600 {
+    color: #94a3b8;
+}
+body.dark-mode .message-announcement-card .announcement-item {
+    background-color: #0f172a;
+    border-color: #334155;
+}
+body.dark-mode .message-announcement-card .announcement-item h3 {
+    color: #e2e8f0;
+}
+body.dark-mode .message-announcement-card .announcement-item p {
+    color: #cbd5e1;
+}
+.message-announcement-card .announcement-item p {
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: break-word;
+}
+
+/* Splash Screen */
+#splashScreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #f0f2f5;
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Montserrat', sans-serif;
+}
+body.dark-mode #splashScreen {
+    background-color: #0f172a;
+}
+#animation-container {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.ibus-logo {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 6rem;
+    font-weight: 700;
+    color: #0056b3;
+    animation: fadeInZoom 2s ease-in-out 0.2s forwards;
+    opacity: 0;
+    position: relative;
+    z-index: 100;
+}
+body.dark-mode .ibus-logo {
+    color: #93c5fd;
+}
+@keyframes fadeInZoom {
+    0% { opacity: 0; transform: scale(0.8); }
+    100% { opacity: 1; transform: scale(1); }
+}
+#icons-container {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+}
+.material-icons.spray-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform-origin: center center;
+    will-change: transform;
+}

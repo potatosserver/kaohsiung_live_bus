@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="description" id="metaDescription" content="提供高雄市公車即時動態、站點資訊、到站時間與地圖查詢。">
+    <title id="pageTitle">公車即時動態 | 高雄即時公車動態</title>
+
+    <link rel="preconnect" href="https://api.potatosserver.dpdns.org" crossorigin>
+    <link rel="dns-prefetch" href="https://api.potatosserver.dpdns.org">
+
+    <!-- Leaflet.js (for Map) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/x-icon" href="/icons/icon.ico" />
+
+    <link rel="stylesheet" href="/css/common.css" />
+    <link rel="stylesheet" href="/css/route.css" />
+</head>
+<body class="antialiased">
+    <script>
+        if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
+    </script>
+
+    <div id="busTrackerPage" class="page active">
+        <div class="container mx-auto max-w-4xl">
+            <header class="p-4 flex-shrink-0">
+                <div class="flex items-center justify-center mb-2">
+                    <h1 id="routeTitle" class="text-xl md:text-2xl font-bold text-slate-800 text-center flex-grow"></h1>
+                </div>
+                <p id="routeDescription" class="text-sm text-slate-500 text-center mb-4"></p>
+                <div class="direction-toggle-group flex justify-center mt-4 mb-0 rounded-lg border-2 border-blue-500 overflow-hidden text-sm">
+                    <button id="goDirectionButton" class="direction-button flex-1 p-2 font-semibold" data-direction="1">
+                        <span class="static-text" data-i18n="goDirection">去程</span>
+                        <span class="marquee-container">
+                            <span class="marquee-text"></span>
+                        </span>
+                    </button>
+                    <button id="backDirectionButton" class="direction-button flex-1 p-2 font-semibold" data-direction="2">
+                        <span class="static-text" data-i18n="backDirection">返程</span>
+                        <span class="marquee-container">
+                            <span class="marquee-text"></span>
+                        </span>
+                    </button>
+                </div>
+            </header>
+
+            <div id="content-wrapper">
+                <div id="map"></div>
+                <div id="estimateTimesSection">
+                    <div id="dragHandle"></div>
+                    <div class="relative flex-grow min-h-0">
+                        <div id="trackerLoading" class="absolute inset-0 bg-white/70 dark:bg-slate-800/70 z-20 flex items-center justify-center flex-col hidden">
+                            <div class="loading-spinner mx-auto"></div>
+                            <p class="mt-4 text-slate-600 text-sm" data-i18n="loadingBusData">正在載入路線動態...</p>
+                        </div>
+                        <div id="stationListGo" class="station-list-wrapper">
+                            <div class="station-list-container">
+                                <div id="stationListGoContent"></div>
+                            </div>
+                        </div>
+                        <div id="stationListBack" class="station-list-wrapper hidden">
+                            <div class="station-list-container">
+                                <div id="stationListBackContent"></div>
+                            </div>
+                        </div>
+                        <p id="offlineNotice" class="text-center py-10 text-slate-500 text-lg hidden" data-i18n="networkErrorOfflineView"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button id="updateCountdown" style="display:none;">
+        <span class="material-icons-outlined">autorenew</span>
+        <span id="updateCountdownText" data-i18n="updateCountdown">20秒後更新</span>
+    </button>
+
+    <button id="favoriteActionButton" class="hidden">
+        <span class="material-icons-outlined" id="favoriteActionIcon"></span>
+        <span id="favoriteActionText"></span>
+    </button>
+
+    <div id="selectGroupModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 class="text-lg font-bold mb-4 text-slate-800" data-i18n="selectGroupTitle">選擇分組</h3>
+            <div id="selectGroupModalBody" class="space-y-2"></div>
+            <button id="closeSelectGroupModal" class="mt-4 w-full text-center py-2 rounded-lg btn-secondary" data-i18n="cancel">取消</button>
+        </div>
+    </div>
+
+    <script type="module" src="/js/pages/route.js"></script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+#favoriteListContainer .favorite-card-item {
+    position: relative;
+}
+#favoriteListContainer .favorite-card-item.placeholder {
+    opacity: 0.4;
+    background: #e0f2fe;
+    border: 2px dashed #3b82f6;
+}
+#favoriteListContainer {
+    padding-bottom: 120px;
+}
+
+.dragging-ghost {
+    position: absolute !important;
+    pointer-events: none;
+    z-index: 1000;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    transform: scale(1.05);
+}
+
+.favorite-card-content {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0.75rem;
+    background-color: #ffffff;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.drag-handle {
+    cursor: move;
+    cursor: grab;
+    padding: 8px;
+    color: #94a3b8;
+    touch-action: none;
+}
+.drag-handle:active {
+    cursor: grabbing;
+}
+
+#favoriteGroupTabsContainer {
+    display: flex;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+#favoriteGroupTabsContainer::-webkit-scrollbar {
+    display: none;
+}
+
+.group-tab {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    margin: 0 4px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 500;
+    background-color: #e2e8f0;
+    color: #475569;
+    min-width: 5rem;
+    text-align: center;
+}
+.group-tab[draggable="true"] {
+    cursor: move;
+    cursor: grab;
+}
+.group-tab[draggable="true"]:active {
+    cursor: grabbing;
+}
+.group-tab.active {
+    background-color: #3b82f6;
+    color: white;
+    font-weight: 600;
+}
+.group-tab.manage-btn {
+    background-color: #f1f5f9;
+    border: 1px solid #cbd5e1;
+}
+
+body.dark-mode .group-tab {
+    background-color: #334155;
+    color: #cbd5e1;
+}
+body.dark-mode .group-tab.active {
+    background-color: #60a5fa;
+    color: #1e293b;
+}
+body.dark-mode .group-tab.manage-btn {
+    background-color: #1e293b;
+    border: 1px solid #475569;
+}
+
+#manageGroupsModalBody .manage-group-item.group-placeholder {
+    opacity: 0.4;
+    background: #e0f2fe;
+    border: 2px dashed #3b82f6;
+}
+body.dark-mode #manageGroupsModalBody .manage-group-item.group-placeholder {
+    background: #0f172a;
+    border-color: #60a5fa;
+}
+
+body.dark-mode .favorite-card-item.placeholder {
+    background: #0f172a;
+    border-color: #60a5fa;
+}
+body.dark-mode .drag-handle {
+    color: #64748b;
+}
+body.dark-mode .favorite-card-content {
+    background-color: #1e293b;
+}
+
+#favoriteActionButton {
+    position: fixed;
+    padding: 8px 16px;
+    background-color: #1d4ed8;
+    color: white;
+    border-radius: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    font-size: 0.9em;
+    cursor: pointer;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.2s;
+    transform: translateY(10px);
+}
+#favoriteActionButton.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+#favoriteActionButton:hover {
+    background-color: #2563eb;
+}

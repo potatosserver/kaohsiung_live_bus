@@ -1,0 +1,130 @@
+#routeSelectionPage {
+    display: none;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+}
+#routeSelectionPage.active {
+    display: flex;
+}
+#routeSelectionPage .container {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding-bottom: 20px !important;
+    height: auto;
+    max-width: 100%;
+}
+
+#filterKeyboardContainer {
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 500;
+    width: 100%;
+    background-color: rgba(241, 245, 249, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: none;
+    box-shadow: 0 -10px 40px -10px rgba(0,0,0,0.08);
+    border-radius: 24px 24px 0 0;
+    padding-top: 16px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-bottom: 70px;
+    transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.bus-taxi-button {
+    line-height: 1.2;
+    white-space: normal;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0.4rem 0.2rem;
+}
+.bus-taxi-button .bus-text,
+.bus-taxi-button .taxi-text {
+    display: block;
+}
+@media (min-width: 768px) {
+    .bus-taxi-button {
+        padding: 0.75rem;
+        flex-direction: row;
+        white-space: nowrap;
+    }
+    .bus-taxi-button .bus-text,
+    .bus-taxi-button .taxi-text {
+        display: inline;
+    }
+}
+
+@media (max-width: 767px) {
+    #filterKeyboard {
+        gap: 4px !important;
+        max-width: 384px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+    #filterKeyboard > button {
+        border-radius: 16px;
+        border: 1px solid rgba(255,255,255,0.4);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        font-weight: 600;
+        transition: all 0.1s ease;
+    }
+    #filterKeyboard > button:active {
+        transform: scale(0.95);
+        box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05);
+    }
+    #filterKeyboard .bus-taxi-button {
+        padding: 4px;
+        line-height: 1.1;
+    }
+}
+
+/* Dark Mode */
+body.dark-mode #searchBarContainer {
+    background-color: #1e293b;
+    border-color: #475569;
+}
+body.dark-mode #categoryDisplay { color: #93c5fd; }
+body.dark-mode #searchBarContainer .w-px { background-color: #475569; }
+body.dark-mode #routeSearchInput { color: #e2e8f0; }
+body.dark-mode #routeSearchInput::placeholder { color: #94a3b8; }
+body.dark-mode #searchBarContainer svg { color: #94a3b8; }
+
+body.dark-mode #filterKeyboardContainer {
+    background-color: rgba(15, 23, 42, 0.85);
+    border-top: none;
+    box-shadow: 0 -10px 40px -10px rgba(0,0,0,0.3);
+}
+body.dark-mode #filterKeyboard button {
+    border: 1px solid rgba(255,255,255,0.05);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+}
+body.dark-mode #filterKeyboard button[data-type="number"],
+body.dark-mode #filterKeyboard button[data-filter="幹線"],
+body.dark-mode #filterKeyboard button[data-filter="E"],
+body.dark-mode #filterKeyboard button[data-filter="其他"],
+body.dark-mode #filterKeyboard button[data-filter="reset"],
+body.dark-mode #filterKeyboard button[data-filter="backspace"],
+body.dark-mode #filterKeyboard .bus-taxi-button {
+    background-color: #334155;
+    color: #e2e8f0;
+}
+body.dark-mode #filterKeyboard button[data-filter="紅"],
+body.dark-mode #filterKeyboard button[data-filter="橘"],
+body.dark-mode #filterKeyboard button[data-filter="黃"],
+body.dark-mode #filterKeyboard button[data-filter="綠"] {
+    color: #0f172a;
+}
+
+@media (orientation: landscape) {
+    #filterKeyboardContainer {
+        border-radius: 0;
+        left: 0px;
+        width: 100%;
+        padding-bottom: 10px !important;
+    }
+}
