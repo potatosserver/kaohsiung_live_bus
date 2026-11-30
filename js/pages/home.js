@@ -237,8 +237,11 @@ function handleEntryRedirects() {
     // 若 /route/<id> 意外落入首頁，直接導向路線頁
     if (pathParts[0] === 'route' && pathParts[1]) {
         const params = new URLSearchParams(window.location.search);
-        params.set('route', decodeURIComponent(pathParts[1]));
-        window.location.replace(`/tracker.html?${params.toString()}`);
+        params.set('id', decodeURIComponent(pathParts[1]));
+        window.location.replace(getRouteUrl(decodeURIComponent(pathParts[1]), {
+            direction: params.get('dir') || undefined,
+            stationId: params.get('station') || undefined,
+        }));
         return true;
     }
 

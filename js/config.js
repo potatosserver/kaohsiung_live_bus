@@ -38,6 +38,7 @@ export function getRouteUrl(routeId, options = {}) {
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
     const params = new URLSearchParams();
+    params.set('id', String(routeId));
     if (options.direction && Number(options.direction) === 2) {
         params.set('dir', '2');
     }
@@ -45,12 +46,6 @@ export function getRouteUrl(routeId, options = {}) {
         params.set('station', String(options.stationId));
     }
 
-    if (isLocalhost) {
-        params.set('route', String(routeId));
-        return `/tracker.html?${params.toString()}`;
-    }
-
-    const qs = params.toString();
-    const base = `${PAGE_URLS.route}/${encodeURIComponent(String(routeId))}`;
-    return qs ? `${base}?${qs}` : base;
+    const base = isLocalhost ? '/route.html' : PAGE_URLS.route;
+    return `${base}?${params.toString()}`;
 }
