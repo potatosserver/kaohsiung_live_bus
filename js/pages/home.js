@@ -232,6 +232,15 @@ async function fetchAnnouncements() {
 
 function handleEntryRedirects() {
     const urlParams = new URLSearchParams(window.location.search);
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+
+    // 若 /route/<id> 意外落入首頁，直接導向路線頁
+    if (pathParts[0] === 'route' && pathParts[1]) {
+        const params = new URLSearchParams(window.location.search);
+        params.set('route', decodeURIComponent(pathParts[1]));
+        window.location.replace(`/route/?${params.toString()}`);
+        return true;
+    }
 
     // 向下相容舊版 ?route=xxx 或 ?page=xxx 查詢參數
     const routeParam = urlParams.get('route');

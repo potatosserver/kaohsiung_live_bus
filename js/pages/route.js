@@ -68,8 +68,8 @@ function parseRouteParams() {
     const urlParams = new URLSearchParams(window.location.search);
     const pathParts = window.location.pathname.split('/').filter(Boolean);
 
-    let routeId = urlParams.get('route');
-    if (!routeId && pathParts[0] === 'route' && pathParts[1]) {
+    let routeId = urlParams.get('route') || urlParams.get('id');
+    if (!routeId && pathParts[0] === 'route' && pathParts[1] && pathParts[1] !== 'index.html') {
         routeId = decodeURIComponent(pathParts[1]);
     }
 

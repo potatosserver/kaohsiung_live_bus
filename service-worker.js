@@ -1,8 +1,8 @@
-// service-worker.js (v12：乾淨網址多頁架構 MPA)
+// service-worker.js (v13：修復 /route/* 重寫與快取更新)
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v12';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v12';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v12';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v13';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v13';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v13';
 
 // 核心 App 外殼與分頁資源
 const CORE_ASSETS = [
