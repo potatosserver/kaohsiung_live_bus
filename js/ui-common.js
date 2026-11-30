@@ -47,7 +47,6 @@ export function renderMainNav(activeKey) {
         { id: 'navHome', page: 'home', icon: 'home', i18n: 'navHome', url: `${PAGE_URLS.home}?stay=1` },
         { id: 'navDynamic', page: 'dynamic', icon: 'directions_bus', i18n: 'navDynamic', url: PAGE_URLS.dynamic },
         { id: 'navFavorites', page: 'favoriteStations', icon: 'favorite', i18n: 'navFavorites', url: PAGE_URLS.favoriteStations },
-        { id: 'navLrt', page: 'lrt', icon: 'tram', i18n: 'navLrt', url: PAGE_URLS.lrt },
         { id: 'navSettings', page: 'settings', icon: 'settings', i18n: 'navSettings', url: PAGE_URLS.settings },
     ];
 

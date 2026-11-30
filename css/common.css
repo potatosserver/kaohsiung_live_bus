@@ -64,12 +64,12 @@ body.is-dragging-item {
     font-size: 24px;
 }
 
-#lrtPage .container, #homePage .container {
+#homePage .container {
     padding-bottom: 100px;
 }
 
 @media (min-width: 768px) {
-    #lrtPage .container, #homePage .container {
+    #homePage .container {
         padding-bottom: 110px;
     }
 }
@@ -412,7 +412,6 @@ body.dark-mode #updateIntervalSelect {
     }
 
     #routeSelectionPage .container,
-    #lrtPage .container,
     #homePage .container,
     #settingsPage .container,
     #busTrackerPage .container,
@@ -420,10 +419,6 @@ body.dark-mode #updateIntervalSelect {
         padding-bottom: 20px !important;
         padding-left: 120px !important;
         max-width: 100% !important;
-    }
-
-    #lrtPage .container {
-        padding-right: 20px !important;
     }
 
     #toastContainer {

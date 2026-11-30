@@ -275,16 +275,11 @@ function parseWKTLineString(wkt) {
         .filter(Boolean);
 }
 
-function createBusIcon(direction, isLrt) {
-    let className = `bus-icon ${direction === 'go' ? 'go-bus' : 'back-bus'}`;
-    let iconName = 'directions_bus';
-    if (isLrt) {
-        className = `bus-icon tram-icon ${direction === 'go' ? 'go-tram' : 'back-tram'}`;
-        iconName = 'tram';
-    }
+function createBusIcon(direction) {
+    const className = `bus-icon ${direction === 'go' ? 'go-bus' : 'back-bus'}`;
     return L.divIcon({
         className,
-        html: `<span class="material-icons-outlined">${iconName}</span>`,
+        html: `<span class="material-icons-outlined">directions_bus</span>`,
         iconSize: [32, 32],
         iconAnchor: [16, 16],
     });
@@ -366,7 +361,6 @@ function updateBusMarkers(buses) {
         .filter(b => b.node.id && !isNaN(b.node.lat) && !isNaN(b.node.lon));
 
     const newBusIds = new Set(normalizedBuses.map(bus => String(bus.node.id)));
-    const isLrt = currentRouteId === '3000' || currentRouteId === '3001';
 
     normalizedBuses.forEach(bus => {
         const busId = String(bus.node.id);
@@ -387,7 +381,7 @@ function updateBusMarkers(buses) {
         if (busMarkers[busId]) {
             busMarkers[busId].setLatLng(latLng);
         } else {
-            const icon = createBusIcon(busDir, isLrt);
+            const icon = createBusIcon(busDir);
             busMarkers[busId] = L.marker(latLng, { icon, direction: busDir, pane: 'busPane' })
                 .bindPopup(`<b>${t('mapBusPlate')} ${busId}</b>`)
                 .addTo(targetLayerGroup);
@@ -714,9 +708,8 @@ function updateDirectionButtons() {
     const backMarqueeContainer = backDirectionButton.querySelector('.marquee-container');
     const backMarqueeText = backDirectionButton.querySelector('.marquee-text');
 
-    const isLrt = currentRouteId === '3000' || currentRouteId === '3001';
-    goStaticText.textContent = isLrt ? '' : `${t('goDirection')} `;
-    backStaticText.textContent = isLrt ? '' : `${t('backDirection')} `;
+    goStaticText.textContent = `${t('goDirection')} `;
+    backStaticText.textContent = `${t('backDirection')} `;
 
     checkMarqueeOverflow(goMarqueeContainer, goMarqueeText, currentRouteData.destination);
     checkMarqueeOverflow(backMarqueeContainer, backMarqueeText, currentRouteData.departure);
@@ -1021,9 +1014,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     currentRouteId = String(routeId);
     currentDirection = direction;
-    const isLrt = currentRouteId === '3000' || currentRouteId === '3001';
 
-    initCommonPage(isLrt ? 'lrt' : 'dynamic');
+    initCommonPage('dynamic');
     loadFavorites();
 
     busTrackerPage = document.getElementById('busTrackerPage');
@@ -1048,7 +1040,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // 載入快取的路線清單以取得起訖站與路線名稱
     allRoutes = getCachedRoutes(getCurrentLang()) || [];
-    if (allRoutes.length === 0 && !isLrt) {
+    if (allRoutes.length === 0) {
         fetchAndCacheRoutes(getCurrentLang())
             .then(routes => {
                 allRoutes = routes;
@@ -1056,14 +1048,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             .catch(() => {});
     }
 
-    if (isLrt) {
-        currentRouteName = name || (currentRouteId === '3000' ? t('lrtClockwise') : t('lrtCounterClockwise'));
-        currentRouteDesc = desc || '籬仔內 → 凱旋公園';
-    } else {
-        const matched = allRoutes.find(r => String(r.id) === currentRouteId);
-        currentRouteName = name || matched?.name || currentRouteId;
-        currentRouteDesc = desc || matched?.description || '';
-    }
+    const matched = allRoutes.find(r => String(r.id) === currentRouteId);
+    currentRouteName = name || matched?.name || currentRouteId;
+    currentRouteDesc = desc || matched?.description || '';
 
     routeTitle.textContent = currentRouteName;
     routeDescription.textContent = currentRouteDesc;

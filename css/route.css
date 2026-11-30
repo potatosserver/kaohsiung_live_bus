@@ -309,8 +309,6 @@ body.dark-mode #dragHandle::before {
 }
 .bus-icon.go-bus { background-color: var(--back-color); }
 .bus-icon.back-bus { background-color: var(--go-color); }
-.bus-icon.tram-icon.go-tram { background-color: #22c55e; }
-.bus-icon.tram-icon.back-tram { background-color: #a855f7; }
 .bus-icon .material-icons-outlined { font-size: 22px; }
 
 .station-number-icon {

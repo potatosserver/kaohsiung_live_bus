@@ -11,11 +11,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const updateIntervalSelect = document.getElementById('updateIntervalSelect');
     const languageSelect = document.getElementById('languageSelect');
 
-    // 初始化表單狀態
+    // 初始化表單狀態（若先前預設為 lrt 則自動退回 home）
     darkModeToggle.checked = localStorage.getItem('darkMode') === 'true';
     splashScreenToggle.checked = localStorage.getItem('splashScreenEnabled') !== 'false';
     mapDisplayToggle.checked = localStorage.getItem('mapDisplayEnabled') !== 'false';
-    defaultStartPageSelect.value = localStorage.getItem('defaultStartPage') || 'home';
+    const savedStartPage = localStorage.getItem('defaultStartPage') || 'home';
+    defaultStartPageSelect.value = savedStartPage === 'lrt' ? 'home' : savedStartPage;
     updateIntervalSelect.value = String(parseInt(localStorage.getItem('updateInterval'), 10) || 20);
     languageSelect.value = getCurrentLang();
 

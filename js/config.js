@@ -7,7 +7,6 @@ export const PAGE_URLS = {
     dynamic: '/pages/search.html',
     route: '/pages/route.html',
     favoriteStations: '/pages/favorites.html',
-    lrt: '/pages/lrt.html',
     settings: '/pages/settings.html',
 };
 
