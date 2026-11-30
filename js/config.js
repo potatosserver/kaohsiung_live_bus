@@ -3,10 +3,10 @@ export const HOME_PAGE = '/';
 
 export const PAGE_URLS = {
     home: HOME_PAGE,
-    dynamic: '/pages/search.html',
-    route: '/pages/route.html',
-    favoriteStations: '/pages/favorites.html',
-    settings: '/pages/settings.html',
+    dynamic: '/search',
+    route: '/route',
+    favoriteStations: '/favorites',
+    settings: '/settings',
 };
 
 export const API_BASE = 'https://api.potatosserver.dpdns.org/api';
@@ -28,22 +28,29 @@ export const API_ENDPOINTS = {
 export const SITE_ORIGIN = 'https://kaohsiung-live-bus.pages.dev';
 
 /**
- * 產生路線追蹤頁的連結
+ * 產生路線追蹤頁的乾淨連結
+ * - 正式站（Cloudflare Pages）：/route/12（必要時附帶 ?dir=2&station=xxx）
+ * - 本機靜態伺服器（localhost / 127.0.0.1）：/route/?route=12（因無 _redirects 重寫）
  */
 export function getRouteUrl(routeId, options = {}) {
+    const isLocalhost =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
     const params = new URLSearchParams();
-    params.set('route', String(routeId));
-    if (options.direction) {
-        params.set('dir', String(options.direction));
+    if (options.direction && Number(options.direction) === 2) {
+        params.set('dir', '2');
     }
     if (options.stationId) {
         params.set('station', String(options.stationId));
     }
-    if (options.name) {
-        params.set('name', options.name);
+
+    if (isLocalhost) {
+        params.set('route', String(routeId));
+        return `/route/?${params.toString()}`;
     }
-    if (options.desc) {
-        params.set('desc', options.desc);
-    }
-    return `${PAGE_URLS.route}?${params.toString()}`;
+
+    const qs = params.toString();
+    const base = `${PAGE_URLS.route}/${encodeURIComponent(String(routeId))}`;
+    return qs ? `${base}?${qs}` : base;
 }

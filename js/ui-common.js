@@ -44,7 +44,7 @@ export function renderMainNav(activeKey) {
     }
 
     const navItems = [
-        { id: 'navHome', page: 'home', icon: 'home', i18n: 'navHome', url: `${PAGE_URLS.home}?stay=1` },
+        { id: 'navHome', page: 'home', icon: 'home', i18n: 'navHome', url: PAGE_URLS.home },
         { id: 'navDynamic', page: 'dynamic', icon: 'directions_bus', i18n: 'navDynamic', url: PAGE_URLS.dynamic },
         { id: 'navFavorites', page: 'favoriteStations', icon: 'favorite', i18n: 'navFavorites', url: PAGE_URLS.favoriteStations },
         { id: 'navSettings', page: 'settings', icon: 'settings', i18n: 'navSettings', url: PAGE_URLS.settings },
@@ -66,6 +66,11 @@ export function renderMainNav(activeKey) {
         const page = button.dataset.page;
         const target = navItems.find(n => n.page === page);
         if (!target) return;
+
+        // 點擊首頁時標記已進入工作階段，避免被 defaultStartPage 重導且網址維持乾淨的 '/'
+        if (page === 'home') {
+            sessionStorage.setItem('startPageRouted', 'true');
+        }
 
         // 如果已在當前頁面且是搜尋頁，不重整而是派發重置事件
         if (page === activeKey && page === 'dynamic') {

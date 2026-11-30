@@ -1,17 +1,17 @@
-// service-worker.js (v11：支援依功能拆檔之多頁架構 MPA)
+// service-worker.js (v12：乾淨網址多頁架構 MPA)
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v11';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v11';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v11';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v12';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v12';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v12';
 
 // 核心 App 外殼與分頁資源
 const CORE_ASSETS = [
     '/',
     '/index.html',
-    '/pages/search.html',
-    '/pages/route.html',
-    '/pages/favorites.html',
-    '/pages/settings.html',
+    '/search/',
+    '/route/',
+    '/favorites/',
+    '/settings/',
     '/css/common.css',
     '/css/home.css',
     '/css/search.css',
