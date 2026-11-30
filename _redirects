@@ -1,1 +1,6 @@
-/*    /index.html   200
+/beta.html   /                      301
+/route/*     /pages/route.html      200
+/search      /pages/search.html     200
+/favorites   /pages/favorites.html  200
+/settings    /pages/settings.html   200
+/*           /index.html            200

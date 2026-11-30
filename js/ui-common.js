@@ -456,4 +456,13 @@ export function initCommonPage(activeNavKey) {
     applyInitialTheme();
     renderMainNav(activeNavKey);
     applyTranslations();
+
+    if ('serviceWorker' in navigator && !window._swRegistered) {
+        window._swRegistered = true;
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/service-worker.js').catch(err => {
+                console.warn('Service Worker registration failed:', err);
+            });
+        });
+    }
 }

@@ -1,6 +1,5 @@
 // 集中式路徑與 API 設定
-// 正式上線時：將 beta.html 改名為 index.html，並將 HOME_PAGE 改為 '/'
-export const HOME_PAGE = '/beta.html';
+export const HOME_PAGE = '/';
 
 export const PAGE_URLS = {
     home: HOME_PAGE,
