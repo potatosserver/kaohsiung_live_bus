@@ -1902,7 +1902,8 @@
                     const lrtClockwiseBtn = document.getElementById('lrtClockwiseBtn');
                     const lrtCounterClockwiseBtn = document.getElementById('lrtCounterClockwiseBtn');
 
-                    let allRoutes =[];
+                    let allRoutes = [];
+                    let normalizedRoutes = [];
                     let currentRouteData = null;
                     let currentDirection = 1; 
                     let currentRouteId = null;
@@ -2311,21 +2312,13 @@
                             // Each direction has different headsign_corrected
                             return rawData
                                 .map(route => ({
+                                    ...route,
                                     id: route.routeid,
                                     seq: route.gxcode ? parseInt(route.gxcode) : 999999,
                                     name: currentLang === 'en' ? route.routename_en : route.routename_zh_tw,
                                     description: currentLang === 'en' ? route.headsign_en_corrected : route.headsign_zh_tw_corrected,
                                     opType: route.routetype_zh_tw,  // Use routetype_zh_tw for type identification
-                                    direction: route.direction,
-                                    // Keep raw fields for destination/departure lookup
-                                    departurestopname_zh_tw_corrected: route.departurestopname_zh_tw_corrected,
-                                    destinationstopname_zh_tw_corrected: route.destinationstopname_zh_tw_corrected,
-                                    departurestopname_en_corrected: route.departurestopname_en_corrected,
-                                    destinationstopname_en_corrected: route.destinationstopname_en_corrected,
-                                    headsign_zh_tw_corrected: route.headsign_zh_tw_corrected,
-                                    headsign_en_corrected: route.headsign_en_corrected,
-                                    routetype_zh_tw: route.routetype_zh_tw,
-                                    busroutetype: route.busroutetype
+                                    direction: route.direction
                                 }))
                                 .filter(route => route.id !== 0 && String(route.id) !== '3000' && String(route.id) !== '3001')
                                 .sort((a, b) => a.seq - b.seq);
@@ -3220,6 +3213,7 @@
                             const cachedRoutesLang = localStorage.getItem('cachedRoutesLang');
                             if (cachedRoutes && cachedRoutesLang === currentLang) {
                                 allRoutes = JSON.parse(cachedRoutes);
+                                normalizedRoutes = normalizeAndClassifyRoutes(allRoutes);
                                 displayInitialPrompt(); // 瞬間畫出 UI
                                 hasCachedData = true;
                             }
@@ -3244,6 +3238,7 @@
                             
                             // Use centralized parser
                             allRoutes = ApiParser.parseRoutes(data.data);
+                            normalizedRoutes = normalizeAndClassifyRoutes(allRoutes);
                             
                             try {
                                 localStorage.setItem('cachedRoutes', JSON.stringify(allRoutes));
@@ -3253,7 +3248,7 @@
                             }
                             
                             // 若當前沒有正在搜尋，或一開始沒有快取，才重新繪製以避免閃爍
-                            if (!hasCachedData || routeSearchInput.value === '') {
+                            if (!hasCachedData || (!selectedCategoryPrefix && routeSearchInput.value === '')) {
                                 displayInitialPrompt();
                             } else {
                                 applySearch(selectedCategoryPrefix + routeSearchInput.value); // 套用最新資料的搜尋結果
@@ -3262,7 +3257,8 @@
                         } catch (fetchError) {
                             console.warn("API fetch failed. Using cache.", fetchError);
                             if (!hasCachedData) {
-                                allRoutes =[]; 
+                                allRoutes = [];
+                                normalizedRoutes = [];
                                 displayNetworkErrorAnnouncement(true); 
                                 routeListContainer.innerHTML = `<p class="text-center py-10 text-red-500">${translations[currentLang].loadingRoutesError}</p>`;
                             } else {
@@ -3306,195 +3302,517 @@
                                 routeListContainer.appendChild(card);
                             });
                         }
-                    // Route aliases for common names/nicknames → route IDs
-                    const routeAliases = {
-                        // 幹線公車
-                        '紅56': '856', '科技幹線': '856', '856紅56': '856',
-                        '百貨幹線': '100', '100百貨': '100',
-                        '覺民幹線': '60', '60覺民': '60',
-                        '小港幹線': '69', '69小港': '69',
-                        '三多幹線': '70', '70三多': '70',
-                        '昌福幹線': '77', '77昌福': '77',
-                        '建國幹線': '88', '88建國': '88',
-                        '民族幹線': '90', '90民族': '90',
-                        '自由幹線': '92', '92自由': '92',
-                        '中華幹線': '205', '205中華': '205',
-                        '新昌幹線': '217', '217新昌': '217',
-                        '內惟幹線': '218', '218內惟': '218',
-                        '林園幹線': '紅3', '紅3林園': '紅3',
-                        '旗津幹線': '紅9', '紅9旗津': '紅9',
-                        '明誠幹線': '紅33', '紅33明誠': '紅33',
-                        '裕誠幹線': '紅36', '紅36裕誠': '紅36',
-                        '梓官幹線': '紅53', '紅53梓官': '紅53',
-                        // 快線公車
-                        '旗美國道快捷': 'E01', 'E01旗美': 'E01',
-                        '哈佛快線': 'E02', 'E02哈佛': 'E02',
-                        '高旗美濃快線': 'E28', 'E28高旗美濃': 'E28',
-                        // 接駁公車常用簡稱
-                        '紅2': '807', '紅7': '807', '紅7B': '8071',
-                        '橘7': '9701', '橘7B': '9701',
-                        '黃1': '黃1', '黃2': '6023',
-                        '綠2': '7002',
-                        // 特殊路線
-                        'JOY': 'JOY', '大湖線': '大湖線',
-                        'T502': '15137', 'T511': '15100',
-                        '環東': '168環東', '環西': '168環西',
+                    /**
+                     * 路線前綴排序權重（數字正線最優先，接著色系接駁、快線、山區 JOY/H、小黃 T）
+                     */
+                    const PREFIX_ORDER = {
+                        "": 0,
+                        "紅": 1,
+                        "橘": 2,
+                        "黃": 3,
+                        "綠": 4,
+                        "E": 5,
+                        "H": 6,
+                        "JOY H": 7,
+                        "T": 8,
                     };
-                    // Natural sort collator for route names/IDs (handles 7A < 7C < 7D < 70A < 70B < 77)
-                                        const routeCollator = new Intl.Collator('zh-Hant', { numeric: true, sensitivity: 'base' });
 
-                                        function computeSearchRelevance(route, query) {
-                                            const id = route.id.toString();
-                                            const name = route.name.toLowerCase();
-                                            const q = query.toLowerCase();
+                    /**
+                     * 路線分類定義（對應 routetype_zh_tw 多標籤）
+                     */
+                    const CATEGORY_TAG_MAP = {
+                        main: "幹線公車",
+                        express: "快線公車",
+                        taxi: "公車式小黃",
+                        other: "其他",
+                        general: "一般公車",
+                    };
 
-                                            // Priority 0: Exact ID match (highest)
-                                            if (id === q) return 0;
-                        
-                                            // Priority 1: Exact name match
-                                            if (name === q) return 1;
-                        
-                                            // Priority 2: ID starts with query AND matches natural 7-series pattern
-                                            // e.g., query "7" matches "7", "7A", "7C", "7D" but NOT "70", "77"
-                                            if (id.startsWith(q)) {
-                                                const afterQuery = id.substring(q.length);
-                                                // If query is single digit and next char is non-digit or end → true 7-series
-                                                if (q.length === 1 && /^\d$/.test(q) && (afterQuery === '' || !/^\d/.test(afterQuery))) {
-                                                    return 2; // True 7-series: 7, 7A, 7C, 7D
-                                                }
-                                                // General prefix match (70A, 72, 77, etc.)
-                                                return 3;
-                                            }
-                        
-                                            // Priority 3: Name starts with query (prefix match on name)
-                                            if (name.startsWith(q)) return 4;
-                        
-                                            // Priority 4: Name contains query anywhere
-                                            if (name.includes(q)) return 5;
-                        
-                                            // Priority 5: Description contains query
-                                            if (route.description && route.description.toLowerCase().includes(q)) return 6;
-                        
-                                            return 99; // No match
-                                        }
+                    /**
+                     * 鍵盤分類按鈕前綴對應至 CATEGORY_TAG_MAP 鍵值
+                     */
+                    const UI_PREFIX_TO_CATEGORY = {
+                        "幹線": "main",
+                        "快線": "express",
+                        "E": "express",
+                        "公車小黃": "taxi",
+                        "小黃": "taxi",
+                        "其他": "other",
+                    };
 
-                                        function applySearch(searchTerm) {
-                                            const lowerCaseTerm = searchTerm.toLowerCase().trim();
-                                            if (!lowerCaseTerm) {
-                                                if (allRoutes.length === 0) {
-                                                     routeListContainer.innerHTML = `<p class="text-center py-10 text-red-500">${translations[currentLang].loadingRoutesError}</p>`;
-                                                } else {
-                                                    displayInitialPrompt();
-                                                }
-                                                return;
-                                            }
-                        
-                                            // Resolve alias to route ID if matched (exact match only, no substring)
-                                            let resolvedTerm = lowerCaseTerm;
-                                            let wasResolvedByAlias = false;
-                                            for (const [alias, routeId] of Object.entries(routeAliases)) {
-                                                // Exact match only: "紅28" !== "紅2"
-                                                if (lowerCaseTerm === alias.toLowerCase()) {
-                                                    resolvedTerm = routeId.toLowerCase();
-                                                    wasResolvedByAlias = true;
-                                                    break;
-                                                }
-                                            }
-                        
-                                            let filteredRoutes = [...allRoutes];
-                                                                                        let categoryPrefixMatched = false; // Track if a category prefix was detected (even if filter skipped)
-                                                                                        let remainingSearchTerm = resolvedTerm;
-                                                                                        // Use resolvedTerm for originalSearchTerm if resolved by alias, otherwise keep original input for category+number prefix matching
-                                                                                        let originalSearchTerm = wasResolvedByAlias ? resolvedTerm : lowerCaseTerm; // Keep original for relevance
+                    /**
+                     * 1. 解析單一路線名稱為結構化資訊
+                     */
+                    function parseRouteCode(rawName) {
+                        const name = (rawName || "").trim();
+                        let prefix = "";
+                        let numberStr = "";
+                        let variant = "";
 
-                                                                                        // Only do category prefix detection on the original input if not resolved by alias
-                                                                                        // If resolved by alias (e.g., "紅56" → "856"), skip category detection and search by resolved ID/name
-                                                                                        if (!wasResolvedByAlias) {
-                                                                                            const lowerCasePrefix = translations[currentLang][category.i18nKey] ? translations[currentLang][category.i18nKey].toLowerCase() : category.prefix.toLowerCase();
-                                                                                            if (lowerCaseTerm.startsWith(lowerCasePrefix)) {
-                                                                                                const filterVal = category.filterValue;
-                                                                                                // Only apply category filter if the remaining term doesn't look like a specific route number
-                                                                                                // e.g., "紅28" → remaining "28" looks like route number, don't hard-filter by category
-                                                                                                const remaining = lowerCasePrefix.length > 0 ? lowerCaseTerm.substring(lowerCasePrefix.length).trim() : lowerCaseTerm;
-                                                                                                const looksLikeRouteNumber = /^\d+[a-zA-Z]?$/.test(remaining) || /^e\d+$/i.test(remaining);
+                        let m;
+                        if ((m = name.match(/^JOY\s*H\s*(\d+)([A-Za-z]\d*)?/i))) {
+                            prefix = "JOY H";
+                            numberStr = m[1];
+                            variant = (m[2] || "").toUpperCase();
+                        } else if ((m = name.match(/^(紅|橘|黃|綠)\s*(\d+)([A-Za-z]\d*)?/))) {
+                            prefix = m[1];
+                            numberStr = m[2];
+                            variant = (m[3] || "").toUpperCase();
+                        } else if ((m = name.match(/^(E|T|H)\s*(\d+)([A-Za-z]\d*)?/i))) {
+                            prefix = m[1].toUpperCase();
+                            numberStr = m[2];
+                            variant = (m[3] || "").toUpperCase();
+                        } else if ((m = name.match(/^(\d+)([A-Za-z]\d*)?/))) {
+                            prefix = "";
+                            numberStr = m[1];
+                            variant = (m[2] || "").toUpperCase();
+                        }
 
-                                                                                                categoryPrefixMatched = true; // Category prefix detected
-                                                                                                remainingSearchTerm = remaining;
+                        const number = numberStr ? parseInt(numberStr, 10) : Infinity;
+                        const cleanNumStr = numberStr ? String(number) : "";
 
-                                                                                                if (!looksLikeRouteNumber) {
-                                                                                                    // Apply category filter only for generic category searches (e.g., just "紅")
-                                                                                                    if (filterVal === '其他') {
-                                                                                                        filteredRoutes = allRoutes.filter(route =>
-                                                                                                            route.name.toLowerCase().includes('joy') ||
-                                                                                                            route.name.toLowerCase().includes('dashu blessing bus') ||
-                                                                                                            route.name.toLowerCase().includes('大樹祈福')
-                                                                                                        );
-                                                                                                    } else if (filterVal === 'E') {
-                                                                                                        filteredRoutes = allRoutes.filter(route => route.name.toLowerCase().startsWith('e'));
-                                                                                                    } else if (filterVal === '小黃') {
-                                                                                                        filteredRoutes = allRoutes.filter(route => route.routetype_zh_tw && route.routetype_zh_tw.includes('公車式小黃'));
-                                                                                                    } else if (filterVal === '幹線') {
-                                                                                                        const keyword = currentLang === 'en' ? 'main line' : '幹線';
-                                                                                                        filteredRoutes = allRoutes.filter(route => route.name.toLowerCase().includes(keyword));
-                                                                                                    } else if (['紅', '橘', '黃', '綠'].includes(filterVal)) {
-                                                                                                        const keyword = translations[currentLang][category.i18nKey].toLowerCase();
-                                                                                                        if (currentLang === 'zh' && filterVal === '黃') {
-                                                                                                            filteredRoutes = allRoutes.filter(route =>
-                                                                                                                route.name.includes(keyword) &&
-                                                                                                                route.routetype_zh_tw &&
-                                                                                                                !route.routetype_zh_tw.includes('公車式小黃')
-                                                                                                            );
-                                                                                                        } else {
-                                                                                                            filteredRoutes = allRoutes.filter(route =>
-                                                                                                                route.name.toLowerCase().includes(keyword)
-                                                                                                            );
-                                                                                                        }
-                                                                                                    }
-                                                                                                }
-                                                                                        }
-                                                                                        }
-                        
-                                            if (remainingSearchTerm) {
-                                                                                                                                        const finalFilterTarget = categoryPrefixMatched ? filteredRoutes : allRoutes;
+                        // 子順位權重：正線(0) < 括號補充(1) < 接駁(5) < 副(10) < 繞(15) < 延駛(20) < 區間(30) < 測試(1000)
+                        let subRank = 0;
+                        if (/測試路線/.test(name)) subRank += 1000;
+                        if (/區間/.test(name)) subRank += 30;
+                        if (/延駛|延\b|延$/.test(name)) subRank += 20;
+                        if (/繞/.test(name)) subRank += 15;
+                        if (/副/.test(name)) subRank += 10;
+                        if (/接駁/.test(name)) subRank += 5;
+                        if (/公車式小黃/.test(name)) subRank += 2;
+                        if (/[()]/.test(name) && subRank === 0) subRank += 1;
 
-                                                                                                                                        // Filter routes matching the search term
-                                                                                                                                        // If we have a category prefix + route number (e.g., "紅28"), use full original term for name matching
-                                                                                                                                        // to avoid matching unrelated routes like "28" or "E28"
-                                                                                                                                        const useFullTermForNameMatch = categoryPrefixMatched && originalSearchTerm !== remainingSearchTerm;
-                                                                                            
-                                                                                                                                        // For category+number searches, name matching should use the category prefix + number as prefix
-                                                                                                                                        // e.g., "紅2" → match names starting with "紅2" (紅2, 紅28, 紅28(繞...))
-                                                                                                                                        // e.g., "紅28" → match names starting with "紅28" (紅28, 紅28(繞...))
-                                                                                                                                        const nameMatchQuery = useFullTermForNameMatch ? originalSearchTerm : remainingSearchTerm;
-                                                                                                                                        const idMatchQuery = useFullTermForNameMatch ? null : remainingSearchTerm; // ID matching disabled for category+number searches
-                                                
-                                                                                            filteredRoutes = finalFilterTarget.filter(route =>
-                                                                                                                                                String(route.id) !== '3000' && String(route.id) !== '3001' && 
-                                                                                                                                                (
-                                                                                                                                                    (idMatchQuery && (route.id.toString() === idMatchQuery || route.id.toString().startsWith(idMatchQuery))) ||
-                                                                                                                                                    route.name.toLowerCase().startsWith(nameMatchQuery) || 
-                                                                                                                                                    route.name.toLowerCase().includes(nameMatchQuery) ||
-                                                                                                                                                    (route.description && route.description.toLowerCase().includes(nameMatchQuery))
-                                                                                                                                                )
-                                                                                                                                            );
-                                                
-                                                                                            // Sort by: 1) Search relevance (priority), 2) Natural sort (numeric-aware)
-                                                                                                                                        // Use originalSearchTerm for relevance to give higher priority to "紅28" over just "28"
-                                                                                                                                        const relevanceQuery = useFullTermForNameMatch ? originalSearchTerm : remainingSearchTerm;
-                                                                                                                                            filteredRoutes.sort((a, b) => {
-                                                                                                const relevanceA = computeSearchRelevance(a, relevanceQuery);
-                                                                                                const relevanceB = computeSearchRelevance(b, relevanceQuery);
-                                                    
-                                                                                                if (relevanceA !== relevanceB) {
-                                                                                                    return relevanceA - relevanceB; // Lower relevance number = higher priority
-                                                                                                }
-                                                    
-                                                                                                // Same relevance: natural sort by name (handles 7A < 7C < 7D < 70A < 70B < 77)
-                                                                                                return routeCollator.compare(a.name, b.name);
-                                                                                            });
-                                                                                        }
-                                            displayRoutes(filteredRoutes);
-                                        }
+                        return { prefix, numberStr, cleanNumStr, number, variant, subRank };
+                    }
+
+                    /**
+                     * 2. 合併去重雙向路線 (direction 0 & 1) 並建立搜尋索引與分類標籤
+                     */
+                    function normalizeAndClassifyRoutes(rawList, options = {}) {
+                        const { includeInactive = false } = options;
+                        const routeMap = new Map();
+
+                        for (const item of rawList || []) {
+                            if (!includeInactive && item.inuse === 0) continue;
+
+                            const key = item.routeuid || item.subrouteuid || item.routeid || item.id;
+                            if (!key) continue;
+                            if (!routeMap.has(key)) {
+                                routeMap.set(key, { key, primary: item, directions: [item] });
+                            } else {
+                                const group = routeMap.get(key);
+                                group.directions.push(item);
+                                // 優先以 direction === 0 作為主代表筆資料
+                                if (item.direction === 0 && group.primary.direction !== 0) {
+                                    group.primary = item;
+                                }
+                            }
+                        }
+
+                        const normText = (s) => (s || "").replace(/臺/g, "台").toLowerCase();
+                        const normalized = [];
+
+                        for (const { key, primary, directions } of routeMap.values()) {
+                            const routeNameZh = primary.routename_zh_tw || primary.name || "";
+                            const typeTokens = (primary.routetype_zh_tw || "")
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean);
+
+                            const categories = new Set();
+                            for (const [catKey, tagName] of Object.entries(CATEGORY_TAG_MAP)) {
+                                if (typeTokens.includes(tagName)) {
+                                    categories.add(catKey);
+                                }
+                            }
+
+                            const parsed = parseRouteCode(routeNameZh);
+
+                            // 內部代號索引（支援 8561 -> 紅56科技幹線區間車）
+                            const codes = [
+                                primary.routeid || primary.id,
+                                primary.subrouteid,
+                                primary.gxcode,
+                                primary.routeuid,
+                            ]
+                                .filter(Boolean)
+                                .map((c) => String(c).toUpperCase());
+
+                            const headsignDisplay =
+                                primary.headsign_zh_tw_corrected ||
+                                primary.headsign_zh_tw ||
+                                primary.description ||
+                                `${primary.departurestopname_zh_tw || ""}－${primary.destinationstopname_zh_tw || ""}`;
+
+                            const searchFields = {
+                                nameNorm: normText(routeNameZh),
+                                masterNameNorm: normText(primary.masterroutename_zh_tw),
+                                headsignNorm: normText(
+                                    directions
+                                        .map((d) =>
+                                            [
+                                                d.headsign_zh_tw || d.headsign_zh_tw_corrected || d.description,
+                                                d.departurestopname_zh_tw || d.departurestopname_zh_tw_corrected,
+                                                d.destinationstopname_zh_tw || d.destinationstopname_zh_tw_corrected,
+                                            ].join(" ")
+                                        )
+                                        .join(" ")
+                                ),
+                                extraNorm: normText(
+                                    [
+                                        primary.masterroutedesc_zh_tw,
+                                        primary.operatorname,
+                                        primary.routename_en,
+                                        primary.headsign_en || primary.headsign_en_corrected,
+                                        primary.routetype_zh_tw,
+                                    ].join(" ")
+                                ),
+                            };
+
+                            normalized.push({
+                                ...primary,
+                                _key: key,
+                                directions,
+                                headsignDisplay,
+                                typeTokens,
+                                categories,
+                                parsed,
+                                codes,
+                                searchFields,
+                                isTest: /測試路線/.test(routeNameZh),
+                            });
+                        }
+
+                        return normalized;
+                    }
+
+                    /**
+                     * 3. 統計各分類數量（驗證公車小黃 = 73）
+                     */
+                    function getCategoryCounts(routes) {
+                        const counts = { all: routes.length };
+                        for (const catKey of Object.keys(CATEGORY_TAG_MAP)) {
+                            counts[catKey] = routes.filter((r) => r.categories.has(catKey)).length;
+                        }
+                        return counts;
+                    }
+
+                    /**
+                     * 4. 解析使用者輸入的搜尋字串
+                     */
+                    function parseQuery(rawQuery) {
+                        const q = (rawQuery || "").trim();
+                        if (!q) return { mode: "empty", raw: "" };
+
+                        let m;
+                        // 純數字：7, 28, 56, 8561
+                        if ((m = q.match(/^(\d+)$/))) {
+                            return {
+                                mode: "num",
+                                qNum: m[1],
+                                qInt: parseInt(m[1], 10),
+                                qVar: "",
+                                raw: q,
+                            };
+                        }
+                        // 數字 + 支線字母：7A, 16B, 8041C
+                        if ((m = q.match(/^(\d+)([A-Za-z]\d*)$/))) {
+                            return {
+                                mode: "num_var",
+                                qNum: m[1],
+                                qInt: parseInt(m[1], 10),
+                                qVar: m[2].toUpperCase(),
+                                raw: q,
+                            };
+                        }
+                        // 色系純前綴：紅, 橘, 黃, 綠
+                        if ((m = q.match(/^(紅|橘|黃|綠)$/))) {
+                            return { mode: "prefix_only", qPrefix: m[1], qNum: "", qVar: "", raw: q };
+                        }
+                        // 色系 + 數字 (+ 支線)：紅2, 紅28, 紅56, 橘7A
+                        if ((m = q.match(/^(紅|橘|黃|綠)\s*(\d+)([A-Za-z]\d*)?$/))) {
+                            return {
+                                mode: "prefixed",
+                                qPrefix: m[1],
+                                qNum: m[2],
+                                qInt: parseInt(m[2], 10),
+                                qVar: (m[3] || "").toUpperCase(),
+                                raw: q,
+                            };
+                        }
+                        // JOY H 前綴：JOY H, JOY H11, JOY H11A
+                        if ((m = q.match(/^JOY\s*H\s*(\d*)([A-Za-z]\d*)?$/i))) {
+                            return {
+                                mode: m[1] ? "prefixed" : "prefix_only",
+                                qPrefix: "JOY H",
+                                qNum: m[1] || "",
+                                qInt: m[1] ? parseInt(m[1], 10) : NaN,
+                                qVar: (m[2] || "").toUpperCase(),
+                                raw: q,
+                            };
+                        }
+                        // 字母前綴：E, T, H, E03, E3, T511, H11
+                        if ((m = q.match(/^(E|T|H)\s*(\d*)([A-Za-z]\d*)?$/i))) {
+                            return {
+                                mode: m[2] ? "prefixed" : "prefix_only",
+                                qPrefix: m[1].toUpperCase(),
+                                qNum: m[2] || "",
+                                qInt: m[2] ? parseInt(m[2], 10) : NaN,
+                                qVar: (m[3] || "").toUpperCase(),
+                                raw: q,
+                            };
+                        }
+
+                        // 一般文字（地名、業者、英文、KHH代碼等）
+                        return {
+                            mode: "text",
+                            qNorm: q.replace(/臺/g, "台").toLowerCase(),
+                            qUpper: q.toUpperCase(),
+                            raw: q,
+                        };
+                    }
+
+                    /**
+                     * 5. 結構化基礎比較器（依前綴順序 -> 數字大小 -> 支線字母 -> 正線/區間/繞駛）
+                     */
+                    function compareRoutesBase(a, b) {
+                        if (a.isTest !== b.isTest) return a.isTest ? 1 : -1;
+
+                        const pa = a.parsed;
+                        const pb = b.parsed;
+
+                        const oa = PREFIX_ORDER[pa.prefix] ?? 99;
+                        const ob = PREFIX_ORDER[pb.prefix] ?? 99;
+                        if (oa !== ob) return oa - ob;
+
+                        if (pa.number !== pb.number) return pa.number - pb.number;
+
+                        if (pa.variant !== pb.variant) {
+                            if (!pa.variant) return -1;
+                            if (!pb.variant) return 1;
+                            return pa.variant.localeCompare(pb.variant, "en", { numeric: true });
+                        }
+
+                        if (pa.subRank !== pb.subRank) return pa.subRank - pb.subRank;
+
+                        return (a.routename_zh_tw || a.name || "").localeCompare(b.routename_zh_tw || b.name || "", "zh-Hant", {
+                            numeric: true,
+                        });
+                    }
+
+                    /**
+                     * 6. 核心搜尋與排序演算法
+                     */
+                    function searchAndSortRoutes(routesPool, rawQuery = "", category = "all") {
+                        const pool =
+                            category === "all"
+                                ? routesPool
+                                : routesPool.filter((r) => r.categories.has(category));
+
+                        const qp = parseQuery(rawQuery);
+
+                        if (qp.mode === "empty") {
+                            return [...pool]
+                                .sort(compareRoutesBase)
+                                .map((r) => ({ ...r, _score: 0, _matchReason: "" }));
+                        }
+
+                        const matched = [];
+
+                        for (const r of pool) {
+                            const p = r.parsed;
+                            let score = Infinity;
+                            let reason = "";
+
+                            // --- 模式 A：純數字 / 數字+支線 (例: 7, 28, 56, 8561, 7A) ---
+                            if (qp.mode === "num" || qp.mode === "num_var") {
+                                const qUpper = qp.raw.toUpperCase();
+                                const varMatch =
+                                    !qp.qVar || p.variant === qp.qVar || p.variant.startsWith(qp.qVar);
+                                const exactVarMatch = !qp.qVar || p.variant === qp.qVar;
+
+                                // 1. 無前綴且號碼完全相符 (56 -> 56A, 56B; 28 -> 28; 7 -> 7A, 7C, 7D)
+                                if (p.prefix === "" && p.number === qp.qInt && varMatch) {
+                                    score = exactVarMatch ? 100 : 110;
+                                    reason = "正線號碼精準";
+                                }
+                                // 2. 無前綴且號碼開頭相符 (7 -> 70A, 70B, 70D, 72, 73, 76, 77)
+                                else if (
+                                    qp.mode === "num" &&
+                                    p.prefix === "" &&
+                                    (p.numberStr.startsWith(qp.qNum) || p.cleanNumStr.startsWith(qp.qNum))
+                                ) {
+                                    score = 200;
+                                    reason = "正線號碼前綴";
+                                }
+                                // 3. 有前綴且號碼完全相符 (56 -> 紅56; 28 -> 紅28, E28; 7 -> 紅7, 橘7)
+                                else if (p.prefix !== "" && p.number === qp.qInt && varMatch) {
+                                    score = exactVarMatch ? 300 : 310;
+                                    reason = "接駁/前綴號碼精準";
+                                }
+                                // 4. 有前綴且號碼開頭相符 (7 -> 紅70~79, T702)
+                                else if (
+                                    qp.mode === "num" &&
+                                    p.prefix !== "" &&
+                                    (p.numberStr.startsWith(qp.qNum) || p.cleanNumStr.startsWith(qp.qNum))
+                                ) {
+                                    score = 400;
+                                    reason = "接駁/前綴號碼開頭";
+                                }
+                                // 5. 內部代號精準匹配 routeid / gxcode / routeuid (8561 -> 紅56區間車)
+                                else if (qp.raw.length >= 2 && r.codes.includes(qUpper)) {
+                                    score = 500;
+                                    reason = "代號精準匹配";
+                                }
+                                // 6. 3 碼以上內部代號前綴匹配 (856 -> 8561；限制 >=3 碼避免 7 誤中 7002、28 誤中 15228)
+                                else if (
+                                    qp.raw.length >= 3 &&
+                                    r.codes.some((c) => c.startsWith(qUpper))
+                                ) {
+                                    score = 600;
+                                    reason = "代號前綴匹配";
+                                }
+                                // 7. 路線號碼包含該數字 (7 -> 87, 97, 217, 紅57, 橘17)
+                                else if (qp.mode === "num" && p.numberStr && p.numberStr.includes(qp.qNum)) {
+                                    score = p.prefix === "" ? 700 : 750;
+                                    reason = "號碼包含";
+                                }
+                                // 8. 無數字編碼路線之名稱包含 (例：測試路線2)
+                                else if (
+                                    qp.mode === "num" &&
+                                    !p.numberStr &&
+                                    (r.routename_zh_tw || r.name || "").includes(qp.qNum)
+                                ) {
+                                    score = 800;
+                                    reason = "名稱包含";
+                                }
+                            }
+
+                            // --- 模式 B：僅前綴 (例: 紅, 橘, 黃, 綠, E, T, H) ---
+                            else if (qp.mode === "prefix_only") {
+                                const prefixOk =
+                                    p.prefix === qp.qPrefix ||
+                                    (qp.qPrefix === "H" && p.prefix === "JOY H");
+
+                                if (prefixOk) {
+                                    score = p.prefix === qp.qPrefix ? 100 : 150;
+                                    reason = "前綴分類";
+                                } else if (r.searchFields.nameNorm.startsWith(qp.qPrefix.toLowerCase())) {
+                                    score = 200;
+                                    reason = "名稱開頭";
+                                }
+                            }
+
+                            // --- 模式 C：前綴 + 數字 (例: 紅2, 紅28, 紅56, E03, E3) ---
+                            // 嚴格鎖定前綴與號碼開頭：輸入「紅2」必出紅2、紅21、紅28，絕不出 28 或 紅52
+                            else if (qp.mode === "prefixed") {
+                                const prefixOk =
+                                    p.prefix === qp.qPrefix ||
+                                    (qp.qPrefix === "H" && p.prefix === "JOY H");
+
+                                if (prefixOk) {
+                                    const prefixPenalty = p.prefix === qp.qPrefix ? 0 : 50;
+                                    const varMatch =
+                                        !qp.qVar || p.variant === qp.qVar || p.variant.startsWith(qp.qVar);
+                                    const exactVarMatch = !qp.qVar || p.variant === qp.qVar;
+
+                                    if (p.number === qp.qInt && varMatch) {
+                                        score = (exactVarMatch ? 100 : 110) + prefixPenalty;
+                                        reason = "前綴+號碼精準";
+                                    } else if (
+                                        !qp.qVar &&
+                                        (p.numberStr.startsWith(qp.qNum) || p.cleanNumStr.startsWith(qp.qNum))
+                                    ) {
+                                        score = 200 + prefixPenalty;
+                                        reason = "前綴+號碼開頭";
+                                    }
+                                }
+                            }
+
+                            // --- 模式 D：文字/中文/混合搜尋 (例: 小港, 果嶺, KHH100) ---
+                            else if (qp.mode === "text") {
+                                if (r.codes.includes(qp.qUpper)) {
+                                    score = 100;
+                                    reason = "代碼精準";
+                                } else if (
+                                    qp.qUpper.length >= 3 &&
+                                    r.codes.some((c) => c.startsWith(qp.qUpper))
+                                ) {
+                                    score = 150;
+                                    reason = "代碼前綴";
+                                } else if (r.searchFields.nameNorm.startsWith(qp.qNorm)) {
+                                    score = 200;
+                                    reason = "名稱開頭";
+                                } else if (
+                                    r.searchFields.nameNorm.includes(qp.qNorm) ||
+                                    r.searchFields.masterNameNorm.includes(qp.qNorm)
+                                ) {
+                                    score = 300;
+                                    reason = "名稱包含";
+                                } else if (r.searchFields.headsignNorm.includes(qp.qNorm)) {
+                                    score = 400;
+                                    reason = "起訖站匹配";
+                                } else if (r.searchFields.extraNorm.includes(qp.qNorm)) {
+                                    score = 500;
+                                    reason = "描述/英文匹配";
+                                }
+                            }
+
+                            if (score < Infinity) {
+                                matched.push({ route: r, score, reason });
+                            }
+                        }
+
+                        matched.sort((a, b) => {
+                            if (a.route.isTest !== b.route.isTest) return a.route.isTest ? 1 : -1;
+                            if (a.score !== b.score) return a.score - b.score;
+                            return compareRoutesBase(a.route, b.route);
+                        });
+
+                        return matched.map(({ route, score, reason }) => ({
+                            ...route,
+                            _score: score,
+                            _matchReason: reason,
+                        }));
+                    }
+
+                    function applySearch(searchTerm) {
+                        const trimmed = (searchTerm || "").trim();
+                        if (!trimmed && !selectedCategoryPrefix) {
+                            if (allRoutes.length === 0) {
+                                routeListContainer.innerHTML = `<p class="text-center py-10 text-red-500">${translations[currentLang].loadingRoutesError}</p>`;
+                            } else {
+                                displayInitialPrompt();
+                            }
+                            return;
+                        }
+
+                        if (normalizedRoutes.length === 0 && allRoutes.length > 0) {
+                            normalizedRoutes = normalizeAndClassifyRoutes(allRoutes);
+                        }
+
+                        let category = "all";
+                        let query = trimmed;
+
+                        if (selectedCategoryPrefix && UI_PREFIX_TO_CATEGORY[selectedCategoryPrefix]) {
+                            category = UI_PREFIX_TO_CATEGORY[selectedCategoryPrefix];
+                            query = (routeSearchInput.value || "").trim();
+                        }
+
+                        const results = searchAndSortRoutes(normalizedRoutes, query, category);
+                        const displayList = results.map((r) => ({
+                            ...r,
+                            id: r.routeid || r.id,
+                            name: currentLang === 'en'
+                                ? (r.routename_en || r.routename_zh_tw || r.name)
+                                : (r.routename_zh_tw || r.name),
+                            description: currentLang === 'en'
+                                ? (r.headsign_en_corrected || r.headsign_en || r.description || '')
+                                : (r.headsignDisplay || r.description || '')
+                        }));
+
+                        displayRoutes(displayList);
+                    }
 
                     function handleDirectionToggle(newDirection) {
                                             if (newDirection === currentDirection || !currentRouteData || isAnimatingDirection) {
