@@ -804,18 +804,22 @@ async function loadBusData(routeId, isInitialLoad = false, scrollToStationId = n
     updateCountdownButton.disabled = true;
 
     try {
-        const [estimatesRes, stopsRes, shapesRes, realtimeRes] = await Promise.all([
-            fetchCustomEstimates(
-                [
-                    { id: String(routeId), direction: 0 },
-                    { id: String(routeId), direction: 1 },
-                ],
-                routeId
-            ),
+        // Official iBus+ CustomEstimateTime backend only computes fresh real-time etas
+        // for the first item in the POST array (subsequent items return stale cache with etas: []).
+        // Always query direction 0 and direction 1 as separate single-item requests in parallel.
+        const [estimatesDir0Res, estimatesDir1Res, stopsRes, shapesRes, realtimeRes] = await Promise.all([
+            fetchCustomEstimates([{ id: String(routeId), direction: 0 }], routeId),
+            fetchCustomEstimates([{ id: String(routeId), direction: 1 }], routeId),
             fetchAPI('stops', { $filter: `routeid eq '${routeId}'` }),
             fetchAPI('shapes', { $filter: `routeid eq '${routeId}'` }),
             fetchAPI('realtime', { $filter: `routeid eq '${routeId}'` }),
         ]);
+        const estimatesRes = {
+            data: [
+                ...(Array.isArray(estimatesDir0Res?.data) ? estimatesDir0Res.data : []),
+                ...(Array.isArray(estimatesDir1Res?.data) ? estimatesDir1Res.data : []),
+            ],
+        };
 
         const matchedRoute = allRoutes.find(r => String(r.id) === String(routeId));
         const resolvedName = currentRouteName || matchedRoute?.name || String(routeId);

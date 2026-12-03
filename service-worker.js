@@ -1,8 +1,8 @@
-// service-worker.js (v16：修正預設起始頁每次進入皆生效)
+// service-worker.js (v17：修正 CustomEstimateTime 改為單方向獨立查詢以避開官方後端返程舊快取 Bug)
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v16';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v16';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v16';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v17';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v17';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v17';
 
 // 核心 App 外殼與分頁資源
 const CORE_ASSETS = [

@@ -338,28 +338,22 @@ async function refreshFavoriteTimes() {
     if (routeIdsToFetch.size === 0) return;
 
     const routeDataMap = new Map();
-    try {
-        const batchRes = await fetchCustomEstimates(Array.from(uniqueQueries.values()));
-        const allParsed = ApiParser.parseEstimates(batchRes.data || []);
-        allParsed.forEach(est => {
-            const key = String(est.routeId);
-            if (!routeDataMap.has(key)) routeDataMap.set(key, []);
-            routeDataMap.get(key).push(est);
-        });
-    } catch (batchErr) {
-        console.warn('[refreshFavoriteTimes] Batch CustomEstimateTime failed, falling back:', batchErr.message);
-        const routeList = Array.from(routeIdsToFetch);
-        const promises = routeList.map(routeId =>
-            fetchAPI('routeDetails', { $filter: `routeid eq '${routeId}'` })
-        );
-        const results = await Promise.allSettled(promises);
-        results.forEach((result, index) => {
-            if (result.status === 'fulfilled' && result.value.data) {
-                const routeId = String(routeList[index]);
-                routeDataMap.set(routeId, ApiParser.parseEstimates(result.value.data));
-            }
-        });
-    }
+    // Official iBus+ CustomEstimateTime backend returns stale cache for 2nd+ items in a single POST array;
+    // send one single-item request per unique (routeId, direction) in parallel.
+    const queryList = Array.from(uniqueQueries.values());
+    const results = await Promise.allSettled(
+        queryList.map(q => fetchCustomEstimates([q], q.id))
+    );
+    results.forEach(result => {
+        if (result.status === 'fulfilled' && result.value?.data) {
+            const parsed = ApiParser.parseEstimates(result.value.data);
+            parsed.forEach(est => {
+                const key = String(est.routeId);
+                if (!routeDataMap.has(key)) routeDataMap.set(key, []);
+                routeDataMap.get(key).push(est);
+            });
+        }
+    });
 
     timeDisplayDivs.forEach(div => {
         const { routeId, stationId, direction } = div.dataset;
