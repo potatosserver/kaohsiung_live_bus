@@ -1,13 +1,12 @@
-// service-worker.js (v18：SPA App Shell 瞬切架構，保留模組化 JS/CSS 分檔)
+// service-worker.js (v19：修正 Cloudflare Pages /index.html 308 轉址導致 SW 導覽被擋問題，統一快取與請求 '/')
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v18';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v18';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v18';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v19';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v19';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v19';
 
-// 核心 App Shell 與模組資源
+// 核心 App Shell 與模組資源（Cloudflare Pages 會將 /index.html 308 轉址至 /，因此僅快取 '/'）
 const CORE_ASSETS = [
     '/',
-    '/index.html',
     '/css/common.css',
     '/css/home.css',
     '/css/search.css',
@@ -88,17 +87,19 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 策略1：SPA 導覽請求統一以 /index.html 為 App Shell（Stale-While-Revalidate，秒開且支援任意子路徑離線開啟）
+    // 策略1：SPA 導覽請求統一以 '/' 為 App Shell（避免 /index.html 在 Cloudflare Pages 產生 308 redirected response）
     if (request.mode === 'navigate') {
         event.respondWith(
             caches.open(CORE_CACHE_NAME).then(async (cache) => {
-                const cachedShell = (await cache.match('/index.html')) || (await cache.match('/'));
-                const fetchPromise = fetch('/index.html')
+                const matched = await cache.match('/');
+                const cachedShell = matched && !matched.redirected ? matched : null;
+                const fetchPromise = fetch('/')
                     .then((networkResponse) => {
-                        if (networkResponse && networkResponse.ok) {
-                            cache.put('/index.html', networkResponse.clone());
+                        if (networkResponse && networkResponse.ok && !networkResponse.redirected) {
+                            cache.put('/', networkResponse.clone());
+                            return networkResponse;
                         }
-                        return networkResponse;
+                        return cachedShell || fetch(request);
                     })
                     .catch(() => cachedShell);
 
