@@ -1,4 +1,5 @@
 import { getRouteUrl } from '../config.js';
+import { navigateTo } from '../router.js';
 import {
     categoryDisplayMap,
     categoryFilters,
@@ -398,9 +399,11 @@ function displayRoutes(routes) {
             <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">${route.description || '&nbsp;'}</p>
         `;
         card.addEventListener('click', () => {
-            window.location.href = getRouteUrl(card.dataset.routeId, {
-                name: card.dataset.routeName,
-                desc: card.dataset.routeDesc,
+            navigateTo(getRouteUrl(card.dataset.routeId), {
+                state: {
+                    name: card.dataset.routeName,
+                    desc: card.dataset.routeDesc,
+                },
             });
         });
         routeListContainer.appendChild(card);
@@ -520,8 +523,11 @@ async function initRouteSelection() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    initCommonPage('dynamic');
+let searchInitialized = false;
+
+export function initSearchPage() {
+    if (searchInitialized) return;
+    searchInitialized = true;
 
     routeSearchInput = document.getElementById('routeSearchInput');
     categoryDisplay = document.getElementById('categoryDisplay');
@@ -564,5 +570,20 @@ document.addEventListener('DOMContentLoaded', () => {
         resetSearch();
     });
 
-    initRouteSelection();
-});
+    window.addEventListener('app:language-changed', () => {
+        applyKeyboardTranslations();
+        if (allRoutes.length > 0) {
+            initRouteSelection();
+        }
+    });
+}
+
+export function activateSearchPage() {
+    initSearchPage();
+    applyKeyboardTranslations();
+    if (allRoutes.length === 0 || routeDataLang !== getCurrentLang()) {
+        initRouteSelection();
+    }
+}
+
+export function deactivateSearchPage() {}

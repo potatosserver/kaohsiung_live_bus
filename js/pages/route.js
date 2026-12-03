@@ -1,4 +1,5 @@
 import { PAGE_URLS, SITE_ORIGIN } from '../config.js';
+import { navigateTo } from '../router.js';
 import { getCurrentLang, t } from '../i18n.js';
 import {
     ApiParser,
@@ -1009,18 +1010,27 @@ function initSwipeDirection() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-    const { routeId, direction, stationId, name, desc } = parseRouteParams();
-    if (!routeId) {
-        window.location.replace(PAGE_URLS.dynamic);
-        return;
-    }
+let routeInitialized = false;
+let isRouteActive = false;
+let countdownInterval = null;
 
-    currentRouteId = String(routeId);
-    currentDirection = direction;
+function ensureMapInitialized() {
+    if (map || typeof L === 'undefined') return;
+    map = L.map('map').setView([22.6273, 120.3014], 16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    map.createPane('routePane').style.zIndex = 350;
+    map.createPane('stationPane').style.zIndex = 450;
+    map.createPane('busPane').style.zIndex = 550;
 
-    initCommonPage('dynamic');
-    loadFavorites();
+    goLayerGroup = L.layerGroup().addTo(map);
+    backLayerGroup = L.layerGroup();
+    goBusLayerGroup = L.layerGroup().addTo(map);
+    backBusLayerGroup = L.layerGroup().addTo(map);
+}
+
+export function initRoutePage() {
+    if (routeInitialized) return;
+    routeInitialized = true;
 
     busTrackerPage = document.getElementById('busTrackerPage');
     trackerLoading = document.getElementById('trackerLoading');
@@ -1040,42 +1050,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     selectGroupModalBody = document.getElementById('selectGroupModalBody');
     closeSelectGroupModal = document.getElementById('closeSelectGroupModal');
 
-    updateInterval = parseInt(localStorage.getItem('updateInterval'), 10) || 20;
-
-    // 載入快取的路線清單以取得起訖站與路線名稱
-    allRoutes = getCachedRoutes(getCurrentLang()) || [];
-    if (allRoutes.length === 0) {
-        fetchAndCacheRoutes(getCurrentLang())
-            .then(routes => {
-                allRoutes = routes;
-            })
-            .catch(() => {});
-    }
-
-    const matched = allRoutes.find(r => String(r.id) === currentRouteId);
-    currentRouteName = name || matched?.name || currentRouteId;
-    currentRouteDesc = desc || matched?.description || '';
-
-    routeTitle.textContent = currentRouteName;
-    routeDescription.textContent = currentRouteDesc;
-    updateSEO(currentRouteName, currentRouteDesc);
-
-    // 初始化 Leaflet 地圖
-    if (typeof L !== 'undefined') {
-        map = L.map('map').setView([22.6273, 120.3014], 16);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-        map.createPane('routePane').style.zIndex = 350;
-        map.createPane('stationPane').style.zIndex = 450;
-        map.createPane('busPane').style.zIndex = 550;
-
-        goLayerGroup = L.layerGroup().addTo(map);
-        backLayerGroup = L.layerGroup();
-        goBusLayerGroup = L.layerGroup().addTo(map);
-        backBusLayerGroup = L.layerGroup().addTo(map);
-    }
-
-    updateTrackerLayout();
-
     countdownTimer = {
         remaining: updateInterval,
         updateButton: updateCountdownButton,
@@ -1091,7 +1065,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         },
         async update() {
             this.reset();
-            if (currentRouteId) {
+            if (isRouteActive && currentRouteId) {
                 await loadBusData(currentRouteId, false);
             }
         },
@@ -1102,6 +1076,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateCountdownButton.addEventListener('click', () => countdownTimer.update());
 
     favoriteActionButton.addEventListener('click', () => {
+        if (!isRouteActive) return;
         if (currentStationContext) {
             const isFav = isFavorite(
                 currentStationContext.routeId,
@@ -1123,6 +1098,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     document.addEventListener('click', e => {
+        if (!isRouteActive) return;
         if (!favoriteActionButton.contains(e.target) && favoriteActionButton.classList.contains('show')) {
             hideFavoriteButton();
         }
@@ -1131,14 +1107,76 @@ document.addEventListener('DOMContentLoaded', async () => {
     initDragPanel();
     initSwipeDirection();
 
-    window.addEventListener('resize', () => updateDirectionButtons());
+    window.addEventListener('resize', () => {
+        if (isRouteActive) updateDirectionButtons();
+    });
+
+    window.addEventListener('online', () => {
+        if (!isRouteActive) return;
+        updateCountdownButton.style.display = 'flex';
+        countdownTimer.update();
+    });
+    window.addEventListener('offline', () => {
+        if (!isRouteActive) return;
+        updateCountdownButton.style.display = 'none';
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (isRouteActive && document.visibilityState === 'visible') {
+            setTimeout(() => {
+                if (isRouteActive && navigator.onLine) countdownTimer.update();
+            }, 1000);
+        }
+    });
+}
+
+export async function activateRoutePage(navState = {}) {
+    initRoutePage();
+    const { routeId, direction, stationId, name, desc } = parseRouteParams();
+    if (!routeId) {
+        navigateTo(PAGE_URLS.dynamic, { replace: true });
+        return;
+    }
+
+    isRouteActive = true;
+    currentRouteId = String(routeId);
+    currentDirection = direction;
+    loadFavorites();
+
+    updateInterval = parseInt(localStorage.getItem('updateInterval'), 10) || 20;
+
+    allRoutes = getCachedRoutes(getCurrentLang()) || [];
+    if (allRoutes.length === 0) {
+        fetchAndCacheRoutes(getCurrentLang())
+            .then(routes => {
+                allRoutes = routes;
+            })
+            .catch(() => {});
+    }
+
+    const matched = allRoutes.find(r => String(r.id) === currentRouteId);
+    currentRouteName = navState.name || name || matched?.name || currentRouteId;
+    currentRouteDesc = navState.desc || desc || matched?.description || '';
+
+    routeTitle.textContent = currentRouteName;
+    routeDescription.textContent = currentRouteDesc;
+    updateSEO(currentRouteName, currentRouteDesc);
+
+    ensureMapInitialized();
+    updateTrackerLayout();
+    if (map) {
+        setTimeout(() => map.invalidateSize(), 60);
+    }
 
     if (navigator.onLine) {
         updateCountdownButton.style.display = 'flex';
+    } else {
+        updateCountdownButton.style.display = 'none';
     }
     countdownTimer.reset();
 
-    setInterval(() => {
+    if (countdownInterval) clearInterval(countdownInterval);
+    countdownInterval = setInterval(() => {
+        if (!isRouteActive) return;
         if (navigator.onLine) {
             updateCountdownButton.style.display = 'flex';
             countdownTimer.remaining--;
@@ -1151,21 +1189,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }, 1000);
 
-    window.addEventListener('online', () => {
-        updateCountdownButton.style.display = 'flex';
-        countdownTimer.update();
-    });
-    window.addEventListener('offline', () => {
-        updateCountdownButton.style.display = 'none';
-    });
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-            setTimeout(() => {
-                if (navigator.onLine) countdownTimer.update();
-            }, 1000);
-        }
-    });
-
     await loadBusData(currentRouteId, true, stationId);
     startInfoCycler();
-});
+}
+
+export function deactivateRoutePage() {
+    isRouteActive = false;
+    if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+    }
+    if (infoCyclerInterval) {
+        clearInterval(infoCyclerInterval);
+        infoCyclerInterval = null;
+    }
+    if (updateCountdownButton) updateCountdownButton.style.display = 'none';
+    if (favoriteActionButton) hideFavoriteButton();
+    if (selectGroupModal) selectGroupModal.classList.remove('show');
+}

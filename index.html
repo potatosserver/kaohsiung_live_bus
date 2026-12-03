@@ -15,6 +15,10 @@
     <link rel="dns-prefetch" href="https://api.potatosserver.dpdns.org">
     <link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 
+    <!-- Leaflet.js (for Route Map, deferred so initial paint is never blocked) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -35,19 +39,34 @@
 
     <link rel="stylesheet" href="/css/common.css" />
     <link rel="stylesheet" href="/css/home.css" />
+    <link rel="stylesheet" href="/css/search.css" />
+    <link rel="stylesheet" href="/css/route.css" />
+    <link rel="stylesheet" href="/css/favorites.css" />
 </head>
 <body class="antialiased">
     <script>
         if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
     </script>
-    <div id="splashScreen">
+
+    <!-- 啟動動畫（僅首頁初次啟動顯示） -->
+    <div id="splashScreen" style="display:none;">
         <div id="animation-container">
             <div class="ibus-logo">ibus</div>
             <div id="icons-container"></div>
         </div>
     </div>
+    <script>
+        if (
+            (window.location.pathname === '/' || window.location.pathname === '/index.html') &&
+            localStorage.getItem('splashScreenEnabled') !== 'false' &&
+            (localStorage.getItem('defaultStartPage') || 'home') === 'home'
+        ) {
+            document.getElementById('splashScreen').style.display = 'flex';
+        }
+    </script>
 
-    <div id="homePage" class="page active">
+    <!-- 1. 首頁 -->
+    <div id="homePage" class="page">
         <div class="container mx-auto p-4 md:p-6 max-w-4xl">
             <header class="text-center mb-4">
                 <h1 class="text-2xl md:text-3xl font-bold text-slate-800" data-i18n="appTitle">高雄公車 App</h1>
@@ -96,6 +115,304 @@
         </div>
     </div>
 
-    <script type="module" src="/js/pages/home.js"></script>
+    <!-- 2. 路線查詢頁 -->
+    <div id="routeSelectionPage" class="page">
+        <div class="container mx-auto p-4 md:p-6 max-w-4xl">
+            <header class="text-center mb-6">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800" data-i18n="routeSelectionTitle">高雄市公車路線查詢</h2>
+                <p class="text-slate-500 mt-2" data-i18n="routeSelectionSubtitle">請使用下方鍵盤或直接輸入以查詢路線</p>
+            </header>
+            <div id="searchBarStickyWrapper" class="sticky top-0 z-10 bg-transparent py-2">
+                <div id="searchBarContainer" class="flex items-center gap-2 bg-white border-2 border-slate-300 rounded-xl shadow-sm py-1 px-2 mx-auto max-w-sm md:max-w-4xl">
+                    <div class="flex-shrink-0 pl-3 pr-2">
+                        <span id="categoryDisplay" class="font-semibold text-blue-600" data-i18n="allRoutes">全部路線</span>
+                    </div>
+                    <div class="w-px bg-slate-300 self-stretch my-2"></div>
+                    <div class="relative flex-grow">
+                        <input type="text" id="routeSearchInput" placeholder="請由鍵盤輸入號碼" class="w-full py-2 px-3 text-lg bg-transparent border-none focus:outline-none focus:ring-0 text-left" readonly>
+                        <svg class="w-6 h-6 text-slate-400 absolute top-1/2 right-3 -translate-y-1/2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <div id="initialLoading" class="text-center py-20" style="display:none;">
+                <div class="loading-spinner mx-auto"></div>
+                <p class="mt-4 text-slate-600" data-i18n="loadingRoutes">正在載入所有路線...</p>
+            </div>
+            <div id="routeListContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-4 max-w-sm md:max-w-4xl mx-auto">
+            </div>
+            <p id="noResultsMessage" class="text-center py-10 text-slate-500 text-lg hidden" data-i18n="noMatchingRoutes">找不到相符的路線。</p>
+        </div>
+
+        <div id="filterKeyboardContainer" class="bg-slate-100 py-0 px-4 shadow-lg">
+            <div class="container mx-auto max-w-4xl">
+                <div id="filterKeyboard" class="grid grid-cols-5 gap-x-0.5 gap-y-1 md:gap-2 py-2">
+                    <button data-filter="紅" data-type="category" class="p-3 text-black font-bold bg-red-500 rounded-lg shadow-md">紅</button>
+                    <button data-filter="幹線" data-type="category" class="p-3 bg-white rounded-lg shadow-md" data-i18n="mainLine">幹線</button>
+                    <button data-filter="1" data-type="number" class="p-3 bg-white rounded-lg shadow-md">1</button>
+                    <button data-filter="2" data-type="number" class="p-3 bg-white rounded-lg shadow-md">2</button>
+                    <button data-filter="3" data-type="number" class="p-3 bg-white rounded-lg shadow-md">3</button>
+                    <button data-filter="橘" data-type="category" class="p-3 text-black font-bold bg-orange-500 rounded-lg shadow-md">橘</button>
+                    <button data-filter="E" data-type="category" class="p-3 bg-white rounded-lg shadow-md" data-i18n="expressLine">快線</button>
+                    <button data-filter="4" data-type="number" class="p-3 bg-white rounded-lg shadow-md">4</button>
+                    <button data-filter="5" data-type="number" class="p-3 bg-white rounded-lg shadow-md">5</button>
+                    <button data-filter="6" data-type="number" class="p-3 bg-white rounded-lg shadow-md">6</button>
+                    <button data-filter="黃" data-type="category" class="p-3 text-black font-bold bg-yellow-400 rounded-lg shadow-md">黃</button>
+                    <button data-filter="小黃" data-type="category" class="bg-white rounded-lg shadow-md bus-taxi-button"><span class="bus-text" data-i18n="bus">公車</span><span class="taxi-text" data-i18n="taxi">小黃</span></button>
+                    <button data-filter="7" data-type="number" class="p-3 bg-white rounded-lg shadow-md">7</button>
+                    <button data-filter="8" data-type="number" class="p-3 bg-white rounded-lg shadow-md">8</button>
+                    <button data-filter="9" data-type="number" class="p-3 bg-white rounded-lg shadow-md">9</button>
+                    <button data-filter="綠" data-type="category" class="p-3 text-black font-bold bg-green-500 rounded-lg shadow-md">綠</button>
+                    <button data-filter="其他" data-type="category" class="p-3 bg-white rounded-lg shadow-md" data-i18n="otherRoutes">其他</button>
+                    <button data-filter="reset" data-type="action" class="p-3 bg-white rounded-lg shadow-md" data-i18n="reset">重設</button>
+                    <button data-filter="0" data-type="number" class="p-3 bg-white rounded-lg shadow-md">0</button>
+                    <button data-filter="backspace" data-type="action" class="p-3 bg-white text-slate-800 rounded-lg shadow-md flex justify-center items-center">
+                        <span class="material-icons-outlined">backspace</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 路線即時動態頁 -->
+    <div id="busTrackerPage" class="page">
+        <div class="container mx-auto max-w-4xl">
+            <header class="p-4 flex-shrink-0">
+                <div class="flex items-center justify-center mb-2">
+                    <h1 id="routeTitle" class="text-xl md:text-2xl font-bold text-slate-800 text-center flex-grow"></h1>
+                </div>
+                <p id="routeDescription" class="text-sm text-slate-500 text-center mb-4"></p>
+                <div class="direction-toggle-group flex justify-center mt-4 mb-0 rounded-lg border-2 border-blue-500 overflow-hidden text-sm">
+                    <button id="goDirectionButton" class="direction-button flex-1 p-2 font-semibold" data-direction="1">
+                        <span class="static-text" data-i18n="goDirection">去程</span>
+                        <span class="marquee-container">
+                            <span class="marquee-text"></span>
+                        </span>
+                    </button>
+                    <button id="backDirectionButton" class="direction-button flex-1 p-2 font-semibold" data-direction="2">
+                        <span class="static-text" data-i18n="backDirection">返程</span>
+                        <span class="marquee-container">
+                            <span class="marquee-text"></span>
+                        </span>
+                    </button>
+                </div>
+            </header>
+
+            <div id="content-wrapper">
+                <div id="map"></div>
+                <div id="estimateTimesSection">
+                    <div id="dragHandle"></div>
+                    <div class="relative flex-grow min-h-0">
+                        <div id="trackerLoading" class="absolute inset-0 bg-white/70 dark:bg-slate-800/70 z-20 flex items-center justify-center flex-col hidden">
+                            <div class="loading-spinner mx-auto"></div>
+                            <p class="mt-4 text-slate-600 text-sm" data-i18n="loadingBusData">正在載入路線動態...</p>
+                        </div>
+                        <div id="stationListGo" class="station-list-wrapper">
+                            <div class="station-list-container">
+                                <div id="stationListGoContent"></div>
+                            </div>
+                        </div>
+                        <div id="stationListBack" class="station-list-wrapper hidden">
+                            <div class="station-list-container">
+                                <div id="stationListBackContent"></div>
+                            </div>
+                        </div>
+                        <p id="offlineNotice" class="text-center py-10 text-slate-500 text-lg hidden" data-i18n="networkErrorOfflineView"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 常用站牌頁 -->
+    <div id="favoriteStationsPage" class="page">
+        <div class="container mx-auto p-4 md:p-6 max-w-4xl h-screen flex flex-col">
+            <div class="flex-shrink-0">
+                <header class="text-center mb-6">
+                    <h2 class="text-3xl md:text-4xl font-bold text-slate-800" data-i18n="favoritesTitle">常用站牌</h2>
+                    <p class="text-slate-500 mt-2" data-i18n="favoritesSubtitle">點擊可查看路線詳情，長按可移除，拖動以排序。</p>
+                </header>
+                <div id="favoriteGroupTabsContainer" class="mb-6 pb-2"></div>
+            </div>
+            <div class="flex-grow overflow-y-auto relative">
+                <div id="favoriteListContainer" class="space-y-3"></div>
+                <div id="noFavoritesMessage" class="text-center py-20 text-slate-500 hidden">
+                    <p data-i18n="noFavoritesYet">還沒有常用站牌喔！</p>
+                    <p class="mt-2 text-sm" data-i18n="addFavoritesHint">在路線動態頁面，長按或右鍵點擊站牌即可將其加入最愛。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 設定頁 -->
+    <div id="settingsPage" class="page">
+        <div class="container mx-auto p-4 md:p-6 max-w-4xl">
+            <header class="text-center mb-6">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800" data-i18n="settingsTitle">設定</h2>
+                <p class="text-slate-500 mt-2" data-i18n="settingsSubtitle">調整應用程式設定。</p>
+            </header>
+            <div class="space-y-6">
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-4 border-b border-slate-200">
+                        <h2 class="text-lg font-semibold text-slate-700" data-i18n="appearance">外觀</h2>
+                    </div>
+                    <div class="p-4 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <span class="material-icons-outlined text-slate-500 mr-3">dark_mode</span>
+                                <span class="text-slate-600" data-i18n="darkMode">深色模式</span>
+                            </div>
+                            <label for="darkModeToggle" class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="darkModeToggle" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <span class="material-icons-outlined text-slate-500 mr-3">animation</span>
+                                <span class="text-slate-600" data-i18n="splashScreen">啟動動畫</span>
+                            </div>
+                            <label for="splashScreenToggle" class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="splashScreenToggle" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <span class="material-icons-outlined text-slate-500 mr-3">map</span>
+                                <span class="text-slate-600" data-i18n="showMap">顯示地圖</span>
+                            </div>
+                            <label for="mapDisplayToggle" class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="mapDisplayToggle" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-4 border-b border-slate-200">
+                        <h2 class="text-lg font-semibold text-slate-700" data-i18n="defaultStartPageTitle">預設起始頁面</h2>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <span class="material-icons-outlined text-slate-500 mr-3">web</span>
+                                <span class="text-slate-600" data-i18n="defaultStartPageSubtitle">選擇啟動時的頁面</span>
+                            </div>
+                            <select id="defaultStartPageSelect" class="bg-slate-100 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 dark:bg-slate-700 dark:border-slate-600 dark:placeholder-slate-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                                <option value="home" data-i18n="navHome">首頁</option>
+                                <option value="dynamic" data-i18n="navDynamic">動態</option>
+                                <option value="favoriteStations" data-i18n="navFavorites">最愛</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-4 border-b border-slate-200">
+                        <h2 class="text-lg font-semibold text-slate-700" data-i18n="updateIntervalTitle">自動更新頻率</h2>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <span class="material-icons-outlined text-slate-500 mr-3">timer</span>
+                                <span class="text-slate-600" data-i18n="updateIntervalSubtitle">設定動態更新秒數</span>
+                            </div>
+                            <select id="updateIntervalSelect" class="bg-slate-100 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 dark:bg-slate-700 dark:border-slate-600 dark:placeholder-slate-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                                <option value="10">10 秒</option>
+                                <option value="20">20 秒</option>
+                                <option value="30">30 秒</option>
+                                <option value="40">40 秒</option>
+                                <option value="60">60 秒</option>
+                            </select>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2" data-i18n="updateIntervalWarning">
+                            高於30秒可能導致資訊過慢，請自行斟酌。
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-4 border-b border-slate-200">
+                        <h2 class="text-lg font-semibold text-slate-700" data-i18n="languageSettings">語言設定</h2>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <span class="material-icons-outlined text-slate-500 mr-3">language</span>
+                                <span class="text-slate-600" data-i18n="selectLanguage">選擇語言</span>
+                            </div>
+                            <select id="languageSelect" class="bg-slate-100 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5 dark:bg-slate-700 dark:border-slate-600 dark:placeholder-slate-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500">
+                                <option value="zh">繁體中文</option>
+                                <option value="en">English</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow-md overflow-hidden">
+                    <div class="p-4 border-b border-slate-200">
+                        <h2 class="text-lg font-semibold text-slate-700" data-i18n="about">關於</h2>
+                    </div>
+                    <div class="p-4 space-y-2">
+                        <a href="https://github.com/potatosserver/kaohsiung_live_bus" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg p-2 transition-colors -m-2">
+                            <div class="flex items-center">
+                                <svg class="w-6 h-6 mr-3 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2C6.477 2 2 6.477 2 12c0 4.418 2.865 8.168 6.839 9.492.5.092.682-.217.682-.482 0-.237-.009-.868-.014-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.031-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.378.203 2.398.1 2.651.64.7 1.03 1.595 1.03 2.688 0 3.848-2.338 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.001 10.001 0 0022 12c0-5.523-4.477-10-10-10z" clip-rule="evenodd" /></svg>
+                                <span data-i18n="githubSource">GitHub 原始碼</span>
+                            </div>
+                            <span class="material-icons-outlined text-slate-400">open_in_new</span>
+                        </a>
+                        <div class="flex items-center text-slate-600 dark:text-slate-300 p-2 -m-2">
+                            <span class="material-icons-outlined text-slate-500 mr-3">badge</span>
+                            <span data-i18n="authorName">作者：卓稟鈞 (Andrew)</span>
+                        </div>
+                        <a href="https://potatosserver.github.io/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg p-2 transition-colors -m-2">
+                            <div class="flex items-center">
+                                <span class="material-icons-outlined text-slate-500 mr-3">public</span>
+                                <span data-i18n="authorWebsite">作者網站</span>
+                            </div>
+                            <span class="material-icons-outlined text-slate-400">open_in_new</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 共用浮動元件與彈窗 -->
+    <button id="updateCountdown" style="display:none;">
+        <span class="material-icons-outlined">autorenew</span>
+        <span id="updateCountdownText" data-i18n="updateCountdown">20秒後更新</span>
+    </button>
+
+    <button id="favoriteActionButton" class="hidden">
+        <span class="material-icons-outlined" id="favoriteActionIcon"></span>
+        <span id="favoriteActionText"></span>
+    </button>
+
+    <div id="selectGroupModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 class="text-lg font-bold mb-4 text-slate-800" data-i18n="selectGroupTitle">選擇分組</h3>
+            <div id="selectGroupModalBody" class="space-y-2"></div>
+            <button id="closeSelectGroupModal" class="mt-4 w-full text-center py-2 rounded-lg btn-secondary" data-i18n="cancel">取消</button>
+        </div>
+    </div>
+
+    <div id="manageGroupsModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-slate-800" data-i18n="manageGroupsTitle">管理分組</h3>
+                <button id="closeManageGroupsModal" class="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700">
+                    <span class="material-icons-outlined">close</span>
+                </button>
+            </div>
+            <div id="manageGroupsModalBody" class="space-y-2 max-h-60 overflow-y-auto mb-4"></div>
+            <button id="addNewGroupBtn" class="w-full text-center py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors" data-i18n="addNewGroup">新增分組</button>
+        </div>
+    </div>
+
+    <script type="module" src="/js/app.js"></script>
 </body>
 </html>

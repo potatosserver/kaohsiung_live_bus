@@ -1,17 +1,15 @@
 import { applyTranslations, getCurrentLang, setCurrentLang } from '../i18n.js';
-import { initCommonPage } from '../ui-common.js';
 
-document.addEventListener('DOMContentLoaded', () => {
-    initCommonPage('settings');
+let settingsInitialized = false;
+let darkModeToggle;
+let splashScreenToggle;
+let mapDisplayToggle;
+let defaultStartPageSelect;
+let updateIntervalSelect;
+let languageSelect;
 
-    const darkModeToggle = document.getElementById('darkModeToggle');
-    const splashScreenToggle = document.getElementById('splashScreenToggle');
-    const mapDisplayToggle = document.getElementById('mapDisplayToggle');
-    const defaultStartPageSelect = document.getElementById('defaultStartPageSelect');
-    const updateIntervalSelect = document.getElementById('updateIntervalSelect');
-    const languageSelect = document.getElementById('languageSelect');
-
-    // 初始化表單狀態（若先前預設為 lrt 則自動退回 home）
+function syncSettingsUI() {
+    if (!darkModeToggle) return;
     darkModeToggle.checked = localStorage.getItem('darkMode') === 'true';
     splashScreenToggle.checked = localStorage.getItem('splashScreenEnabled') !== 'false';
     mapDisplayToggle.checked = localStorage.getItem('mapDisplayEnabled') !== 'false';
@@ -19,6 +17,20 @@ document.addEventListener('DOMContentLoaded', () => {
     defaultStartPageSelect.value = savedStartPage === 'lrt' ? 'home' : savedStartPage;
     updateIntervalSelect.value = String(parseInt(localStorage.getItem('updateInterval'), 10) || 20);
     languageSelect.value = getCurrentLang();
+}
+
+export function initSettingsPage() {
+    if (settingsInitialized) return;
+    settingsInitialized = true;
+
+    darkModeToggle = document.getElementById('darkModeToggle');
+    splashScreenToggle = document.getElementById('splashScreenToggle');
+    mapDisplayToggle = document.getElementById('mapDisplayToggle');
+    defaultStartPageSelect = document.getElementById('defaultStartPageSelect');
+    updateIntervalSelect = document.getElementById('updateIntervalSelect');
+    languageSelect = document.getElementById('languageSelect');
+
+    syncSettingsUI();
 
     darkModeToggle.addEventListener('change', () => {
         if (darkModeToggle.checked) {
@@ -50,5 +62,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const lang = languageSelect.value;
         setCurrentLang(lang);
         applyTranslations(document, lang);
+        window.dispatchEvent(new CustomEvent('app:language-changed', { detail: { lang } }));
     });
-});
+}
+
+export function activateSettingsPage() {
+    initSettingsPage();
+    syncSettingsUI();
+}
+
+export function deactivateSettingsPage() {}

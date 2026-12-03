@@ -1,4 +1,5 @@
 import { getRouteUrl } from '../config.js';
+import { navigateTo } from '../router.js';
 import { t } from '../i18n.js';
 import { ApiParser, fetchAPI, fetchCustomEstimates } from '../api.js';
 import {
@@ -290,11 +291,13 @@ function addFavoriteCardEventListeners() {
         card.addEventListener('click', e => {
             if (e.target.closest('.drag-handle')) return;
             if (isDraggingTouch) return;
-            window.location.href = getRouteUrl(favData.routeId, {
-                name: favData.routeName,
-                direction: favData.direction,
-                stationId: favData.stationId,
-            });
+            navigateTo(
+                getRouteUrl(favData.routeId, {
+                    direction: favData.direction,
+                    stationId: favData.stationId,
+                }),
+                { state: { name: favData.routeName } }
+            );
         });
 
         const tapArea = card.querySelector('.card-tap-area');
@@ -614,8 +617,12 @@ function renderManageGroupList() {
     manageGroupsModalBody.addEventListener('drop', handleManageGroupsDrop);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    initCommonPage('favoriteStations');
+let favoritesInitialized = false;
+let isFavoritesActive = false;
+
+export function initFavoritesPage() {
+    if (favoritesInitialized) return;
+    favoritesInitialized = true;
 
     favoritePage = document.getElementById('favoriteStationsPage');
     favoriteListContainer = document.getElementById('favoriteListContainer');
@@ -630,6 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
     addNewGroupBtn = document.getElementById('addNewGroupBtn');
 
     favoriteActionButton.addEventListener('click', () => {
+        if (!isFavoritesActive) return;
         if (currentStationContext) {
             removeFavorite(currentStationContext);
             hideFavoriteButton();
@@ -638,6 +646,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('click', e => {
+        if (!isFavoritesActive) return;
         if (!favoriteActionButton.contains(e.target) && favoriteActionButton.classList.contains('show')) {
             hideFavoriteButton();
         }
@@ -693,7 +702,25 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         { passive: true }
     );
+}
 
+export function activateFavoritesPage() {
+    initFavoritesPage();
+    isFavoritesActive = true;
+    loadFavorites();
     displayFavoriteStations();
-    favoriteUpdateInterval = setInterval(refreshFavoriteTimes, 30000);
-});
+    if (favoriteUpdateInterval) clearInterval(favoriteUpdateInterval);
+    favoriteUpdateInterval = setInterval(() => {
+        if (isFavoritesActive) refreshFavoriteTimes();
+    }, 30000);
+}
+
+export function deactivateFavoritesPage() {
+    isFavoritesActive = false;
+    if (favoriteUpdateInterval) {
+        clearInterval(favoriteUpdateInterval);
+        favoriteUpdateInterval = null;
+    }
+    if (favoriteActionButton) hideFavoriteButton();
+    if (manageGroupsModal) manageGroupsModal.classList.remove('show');
+}

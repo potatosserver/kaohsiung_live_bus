@@ -1,5 +1,6 @@
 import { PAGE_URLS } from './config.js';
 import { applyTranslations, getCurrentLang, t, translations } from './i18n.js';
+import { navigateTo } from './router.js';
 
 const MARQUEE_SPEED_PPS = 50;
 
@@ -60,28 +61,46 @@ export function renderMainNav(activeKey) {
         )
         .join('');
 
-    mainNav.addEventListener('click', e => {
-        const button = e.target.closest('button');
-        if (!button) return;
-        const page = button.dataset.page;
-        const target = navItems.find(n => n.page === page);
-        if (!target) return;
+    mainNav.dataset.activeKey = activeKey;
 
-        // 點擊首頁時設定一次性旗標，避免被 defaultStartPage 重導且網址維持乾淨的 '/'
-        if (page === 'home') {
-            sessionStorage.setItem('manualHomeNav', 'true');
-        }
+    if (!mainNav.dataset.bound) {
+        mainNav.dataset.bound = 'true';
+        mainNav.addEventListener('click', e => {
+            const button = e.target.closest('button');
+            if (!button) return;
+            const page = button.dataset.page;
+            const target = navItems.find(n => n.page === page);
+            if (!target) return;
 
-        // 如果已在當前頁面且是搜尋頁，不重整而是派發重置事件
-        if (page === activeKey && page === 'dynamic') {
-            window.dispatchEvent(new CustomEvent('nav:reset-search'));
-            return;
-        }
-        window.location.href = target.url;
-    });
+            const currentActive = mainNav.dataset.activeKey;
+            const isOnRoutePage = window.location.pathname.startsWith('/route');
+
+            // 點擊首頁時設定一次性旗標，避免被 defaultStartPage 重導
+            if (page === 'home') {
+                sessionStorage.setItem('manualHomeNav', 'true');
+            }
+
+            // 如果已在搜尋頁且再點「動態」，重置搜尋；若在路線詳情頁點「動態」，返回搜尋頁
+            if (page === 'dynamic' && currentActive === 'dynamic' && !isOnRoutePage) {
+                window.dispatchEvent(new CustomEvent('nav:reset-search'));
+                return;
+            }
+
+            // 已在目標頁面則不重複導覽
+            if (page === currentActive && !isOnRoutePage) {
+                return;
+            }
+
+            navigateTo(target.url);
+        });
+    }
 }
 
 export function updateNavHighlight(activeKey) {
+    const mainNav = document.getElementById('mainNav');
+    if (mainNav) {
+        mainNav.dataset.activeKey = activeKey;
+    }
     document.querySelectorAll('#mainNav button').forEach(btn => {
         btn.classList.toggle('active-nav', btn.dataset.page === activeKey);
     });

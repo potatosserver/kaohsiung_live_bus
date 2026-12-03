@@ -230,64 +230,25 @@ async function fetchAnnouncements() {
     }
 }
 
-function handleEntryRedirects() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const pathParts = window.location.pathname.split('/').filter(Boolean);
+let homeInitialized = false;
 
-    // 若 /route/<id> 意外落入首頁，直接導向路線頁
-    if (pathParts[0] === 'route' && pathParts[1]) {
-        const params = new URLSearchParams(window.location.search);
-        params.set('id', decodeURIComponent(pathParts[1]));
-        window.location.replace(getRouteUrl(decodeURIComponent(pathParts[1]), {
-            direction: params.get('dir') || undefined,
-            stationId: params.get('station') || undefined,
-        }));
-        return true;
-    }
-
-    // 向下相容舊版 ?route=xxx 或 ?page=xxx 查詢參數
-    const routeParam = urlParams.get('route');
-    if (routeParam) {
-        window.location.replace(
-            getRouteUrl(routeParam, {
-                stationId: urlParams.get('station') || undefined,
-                direction: urlParams.get('dir') || undefined,
-            })
-        );
-        return true;
-    }
-
-    const pageParam = urlParams.get('page');
-    if (pageParam && PAGE_URLS[pageParam] && pageParam !== 'home') {
-        window.location.replace(PAGE_URLS[pageParam]);
-        return true;
-    }
-
-    // 只有點擊底部導覽列「首頁」時才一次性停留在首頁；其餘直接進入 '/' 一律依 defaultStartPage 跳轉
-    const isManualNav = sessionStorage.getItem('manualHomeNav') === 'true' || urlParams.get('stay') === '1';
-    if (isManualNav) {
-        sessionStorage.removeItem('manualHomeNav');
-        return false;
-    }
-
-    const defaultStartPage = localStorage.getItem('defaultStartPage') || 'home';
-    if (defaultStartPage !== 'home' && PAGE_URLS[defaultStartPage]) {
-        window.location.replace(PAGE_URLS[defaultStartPage]);
-        return true;
-    }
-    return false;
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-    if (handleEntryRedirects()) return;
-
-    initCommonPage('home');
+export function initHomePage() {
+    if (homeInitialized) return Promise.resolve();
+    homeInitialized = true;
 
     // 背景預先快取路線資料，加速切換到搜尋頁
     if (!getCachedRoutes()) {
         fetchAndCacheRoutes().catch(() => {});
     }
 
-    const initPromise = Promise.allSettled([fetchWeather(), fetchAnnouncements()]);
-    initSplashScreen(initPromise);
-});
+    return Promise.allSettled([fetchWeather(), fetchAnnouncements()]);
+}
+
+export function activateHomePage() {
+    if (!homeInitialized) {
+        return initHomePage();
+    }
+    return Promise.resolve();
+}
+
+export function deactivateHomePage() {}

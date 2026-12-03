@@ -4,4 +4,3 @@
 /pages/settings.html   /settings        301
 /pages/route.html      /search          301
 /tracker               /route           301
-/route/:id             /route?id=:id    302

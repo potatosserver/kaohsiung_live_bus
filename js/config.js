@@ -33,10 +33,6 @@ export const SITE_ORIGIN = 'https://kaohsiung-live-bus.pages.dev';
  * - 本機靜態伺服器（localhost / 127.0.0.1）：/route/?route=12（因無 _redirects 重寫）
  */
 export function getRouteUrl(routeId, options = {}) {
-    const isLocalhost =
-        typeof window !== 'undefined' &&
-        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
     const params = new URLSearchParams();
     params.set('id', String(routeId));
     if (options.direction && Number(options.direction) === 2) {
@@ -46,6 +42,5 @@ export function getRouteUrl(routeId, options = {}) {
         params.set('station', String(options.stationId));
     }
 
-    const base = isLocalhost ? '/route.html' : PAGE_URLS.route;
-    return `${base}?${params.toString()}`;
+    return `${PAGE_URLS.route}?${params.toString()}`;
 }

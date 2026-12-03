@@ -1,17 +1,13 @@
-// service-worker.js (v17：修正 CustomEstimateTime 改為單方向獨立查詢以避開官方後端返程舊快取 Bug)
+// service-worker.js (v18：SPA App Shell 瞬切架構，保留模組化 JS/CSS 分檔)
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v17';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v17';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v17';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v18';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v18';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v18';
 
-// 核心 App 外殼與分頁資源
+// 核心 App Shell 與模組資源
 const CORE_ASSETS = [
     '/',
     '/index.html',
-    '/search/',
-    '/route.html',
-    '/favorites/',
-    '/settings/',
     '/css/common.css',
     '/css/home.css',
     '/css/search.css',
@@ -19,6 +15,8 @@ const CORE_ASSETS = [
     '/css/favorites.css',
     '/js/config.js',
     '/js/i18n.js',
+    '/js/router.js',
+    '/js/app.js',
     '/js/api.js',
     '/js/favorites-store.js',
     '/js/ui-common.js',
@@ -90,25 +88,22 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 策略1：對於 HTML 導覽請求（多頁架構：依實際路徑快取，離線時優先回傳該頁快取）
+    // 策略1：SPA 導覽請求統一以 /index.html 為 App Shell（Stale-While-Revalidate，秒開且支援任意子路徑離線開啟）
     if (request.mode === 'navigate') {
         event.respondWith(
-            (async () => {
-                try {
-                    const networkResponse = await fetch(request);
-                    if (networkResponse && networkResponse.ok) {
-                        const cache = await caches.open(CORE_CACHE_NAME);
-                        cache.put(request, networkResponse.clone());
-                    }
-                    return networkResponse;
-                } catch (error) {
-                    const cache = await caches.open(CORE_CACHE_NAME);
-                    return (
-                        (await cache.match(request, { ignoreSearch: true })) ||
-                        (await cache.match('/index.html'))
-                    );
-                }
-            })()
+            caches.open(CORE_CACHE_NAME).then(async (cache) => {
+                const cachedShell = (await cache.match('/index.html')) || (await cache.match('/'));
+                const fetchPromise = fetch('/index.html')
+                    .then((networkResponse) => {
+                        if (networkResponse && networkResponse.ok) {
+                            cache.put('/index.html', networkResponse.clone());
+                        }
+                        return networkResponse;
+                    })
+                    .catch(() => cachedShell);
+
+                return cachedShell || fetchPromise;
+            })
         );
         return;
     }
