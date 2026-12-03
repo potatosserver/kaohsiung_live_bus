@@ -43,34 +43,66 @@ let addNewGroupBtn;
 
 function createTimePillHtml(estimate) {
     let timeDisplay = t('lastBusDeparted');
-    let pillBgColorClass = 'bg-slate-200';
-    if (estimate && estimate.etas && estimate.etas.length > 0) {
+    let pillBgColorClass = 'bg-slate-200 text-slate-600';
+
+    if (!estimate) {
+        timeDisplay = t('noData');
+    } else if (estimate.isSuspended || !estimate.isOperationDay) {
+        timeDisplay = '停駛';
+        pillBgColorClass = 'bg-red-200 text-red-800';
+    } else if (estimate.isConstruction) {
+        timeDisplay = '施工中';
+        pillBgColorClass = 'bg-orange-200 text-orange-800';
+    } else if (
+        estimate.etas &&
+        estimate.etas.length > 0 &&
+        estimate.etas[0].etaTime !== null &&
+        estimate.etas[0].etaTime !== undefined &&
+        estimate.etas[0].etaTime >= 0
+    ) {
         const closestEta = estimate.etas.reduce(
             (minEta, currentEta) => {
-                const minTime = minEta.etaTime !== null ? minEta.etaTime : Infinity;
-                const currentTime = currentEta.etaTime !== null ? currentEta.etaTime : Infinity;
+                const minTime = minEta.etaTime !== null && minEta.etaTime >= 0 ? minEta.etaTime : Infinity;
+                const currentTime = currentEta.etaTime !== null && currentEta.etaTime >= 0 ? currentEta.etaTime : Infinity;
                 return currentTime < minTime ? currentEta : minEta;
             },
             { etaTime: Infinity }
         );
-        if (closestEta.etaTime !== Infinity && closestEta.etaTime !== null) {
+        if (closestEta.etaTime !== Infinity) {
             if (closestEta.etaTime <= 1) {
                 timeDisplay = t('approaching');
-                pillBgColorClass = 'bg-red-200';
+                pillBgColorClass = 'bg-red-200 text-red-800';
             } else if (closestEta.etaTime <= 3) {
                 timeDisplay = t('arrivingSoon');
-                pillBgColorClass = 'bg-green-200';
+                pillBgColorClass = 'bg-green-200 text-green-800';
             } else {
-                timeDisplay = `${closestEta.etaTime}${t('minutes')}`;
-                pillBgColorClass = 'bg-blue-200';
+                timeDisplay = `${closestEta.etaTime} ${t('minutes')}`;
+                pillBgColorClass = 'bg-blue-200 text-blue-800';
             }
         }
-    } else if (estimate && estimate.comeTime) {
+    } else if (estimate.estimateTime !== undefined && estimate.estimateTime !== null && estimate.estimateTime >= 0) {
+        const etaTime = estimate.estimateTime;
+        if (etaTime <= 1) {
+            timeDisplay = t('approaching');
+            pillBgColorClass = 'bg-red-200 text-red-800';
+        } else if (etaTime <= 3) {
+            timeDisplay = t('arrivingSoon');
+            pillBgColorClass = 'bg-green-200 text-green-800';
+        } else {
+            timeDisplay = `${etaTime} ${t('minutes')}`;
+            pillBgColorClass = 'bg-blue-200 text-blue-800';
+        }
+    } else if (estimate.comeTime) {
         timeDisplay = estimate.comeTime;
-        pillBgColorClass = 'bg-slate-200';
-    } else if (!estimate) {
-        timeDisplay = t('noData');
+        pillBgColorClass = 'bg-slate-200 text-slate-600';
+    } else if (estimate.nextBusTime) {
+        timeDisplay = estimate.nextBusTime;
+        pillBgColorClass = 'bg-slate-200 text-slate-600';
+    } else if (estimate.isEvent) {
+        timeDisplay = '活動影響';
+        pillBgColorClass = 'bg-purple-200 text-purple-800';
     }
+
     return `<div class="time-pill px-3 py-1 ${pillBgColorClass}"><p>${timeDisplay}</p></div>`;
 }
 
@@ -359,14 +391,16 @@ async function refreshFavoriteTimes() {
     });
 
     timeDisplayDivs.forEach(div => {
-        const { routeId, stationId, direction } = div.dataset;
+        const { routeId, stationId, stationName, direction } = div.dataset;
         const estimates = routeDataMap.get(String(routeId));
         let timeHtml = createTimePillHtml(null);
         if (estimates) {
             const apiDirection = direction == '1' ? 0 : 1;
-            const estimate = estimates.find(
-                e => String(e.stopId) === String(stationId) && e.direction === apiDirection
-            );
+            const sameDir = estimates.filter(e => e.direction === apiDirection);
+            const estimate =
+                sameDir.find(e => String(e.stopId) === String(stationId)) ||
+                sameDir.find(e => e.stationId && String(e.stationId) === String(stationId)) ||
+                (stationName ? sameDir.find(e => e.stopName === stationName) : null);
             timeHtml = createTimePillHtml(estimate);
         }
         div.innerHTML = timeHtml;
@@ -420,6 +454,7 @@ async function displayFavoriteStations() {
                 <div class="favorite-time-display flex-shrink-0 w-28 text-right"
                     data-route-id="${fav.routeId}"
                     data-station-id="${fav.stationId}"
+                    data-station-name="${(fav.stationName || '').replace(/"/g, '&quot;')}"
                     data-direction="${fav.direction}">
                     <div class="loading-spinner h-6 w-6 border-2 ml-auto"></div>
                 </div>

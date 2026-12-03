@@ -543,7 +543,7 @@ function bindStationCardEvents(card, station, direction) {
     card.addEventListener('contextmenu', e => {
         e.preventDefault();
         const stationContextData = {
-            routeId: parseInt(currentRouteId, 10),
+            routeId: String(currentRouteId),
             routeName: currentRouteName,
             stationId: station.id,
             stationName: station.name,
@@ -562,7 +562,7 @@ function bindStationCardEvents(card, station, direction) {
                 touchStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
                 longPressTimer = setTimeout(() => {
                     const stationContextData = {
-                        routeId: parseInt(currentRouteId, 10),
+                        routeId: String(currentRouteId),
                         routeName: currentRouteName,
                         stationId: station.id,
                         stationName: station.name,

@@ -1,8 +1,8 @@
-// service-worker.js (v19：修正 Cloudflare Pages /index.html 308 轉址導致 SW 導覽被擋問題，統一快取與請求 '/')
+// service-worker.js (v20：修復常用站牌 ID 比對與即時狀態顯示)
 
-const CORE_CACHE_NAME = 'kaohsiung-bus-core-v19';
-const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v19';
-const PRECACHE_NAME = 'kaohsiung-bus-precache-v19';
+const CORE_CACHE_NAME = 'kaohsiung-bus-core-v20';
+const DYNAMIC_CACHE_NAME = 'kaohsiung-bus-dynamic-v20';
+const PRECACHE_NAME = 'kaohsiung-bus-precache-v20';
 
 // 核心 App Shell 與模組資源（Cloudflare Pages 會將 /index.html 308 轉址至 /，因此僅快取 '/'）
 const CORE_ASSETS = [

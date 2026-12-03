@@ -89,6 +89,7 @@ export const ApiParser = {
                 return {
                     routeId: e.routeid || e.routeId || null,
                     stopId: e.stopID || e.stopid,
+                    stationId: e.stationId || e.stationid || null,
                     stopName: e.stopname_Zh_Tw || e.stopname_zh_tw,
                     stopSequence: e.stopsequence,
                     platenumb: e.platenumb || e.carId || null,

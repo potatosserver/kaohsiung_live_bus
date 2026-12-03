@@ -53,7 +53,7 @@ export function saveFavorites() {
 export function isFavorite(routeId, stationId, direction) {
     return favoriteData.favorites.some(
         fav =>
-            Number(fav.routeId) === Number(routeId) &&
+            String(fav.routeId) === String(routeId) &&
             String(fav.stationId) === String(stationId) &&
             Number(fav.direction) === Number(direction)
     );
@@ -84,7 +84,7 @@ export function removeFavorite(stationData) {
     const favoriteId = `${routeId}-${stationId}-${direction}`;
     const index = favoriteData.favorites.findIndex(
         fav =>
-            Number(fav.routeId) === Number(routeId) &&
+            String(fav.routeId) === String(routeId) &&
             String(fav.stationId) === String(stationId) &&
             Number(fav.direction) === Number(direction)
     );
